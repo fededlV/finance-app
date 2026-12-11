@@ -145,4 +145,89 @@ describe('api service', () => {
 
     await expect(api.getPeriodos()).rejects.toBeInstanceOf(ApiError);
   });
+
+  it('fetches and normalizes dynamic categories from GET /categorias', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          data: [
+            { id: 1, nombre: 'Alimentación', icono: 'cart', color: '#FF6B6B' },
+            { id: 6, nombre: 'Indumentaria', icono: 'shirt', color: '#EC4899' },
+            { id: 8, nombre: 'Otros', icono: 'ellipsis-horizontal', color: '#6B7280' },
+          ],
+        }),
+    });
+
+    const categorias = await api.getCategorias();
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://api.example.com/categorias',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(categorias).toEqual([
+      { id: 1, nombre: 'Alimentación', icono: 'cart', color: '#FF6B6B' },
+      { id: 6, nombre: 'Indumentaria', icono: 'shirt', color: '#EC4899' },
+      { id: 8, nombre: 'Otros', icono: 'ellipsis-horizontal', color: '#6B7280' },
+    ]);
+  });
+
+  it('throws ParsingError instead of fabricating id: 0 when periodo payload is null or invalid', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ data: null }),
+    });
+
+    await expect(api.getPeriodoActual()).rejects.toBeInstanceOf(ParsingError);
+
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          data: {
+            id: 0,
+            mes: 12,
+            anio: 2026,
+            dinero_inicial: 0,
+            tipo_cambio_usd: null,
+            creado_en: '2026-12-01',
+          },
+        }),
+    });
+
+    await expect(api.getPeriodoActual()).rejects.toBeInstanceOf(ParsingError);
+  });
+
+  it('does not send ngrok-skip-browser-warning header for non-ngrok URLs (standard and export)', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ data: [] }),
+    });
+
+    await api.getPeriodos();
+
+    const [, options] = (global.fetch as jest.Mock).mock.calls[0] as [
+      string,
+      { headers: Record<string, string> },
+    ];
+    expect(options.headers['ngrok-skip-browser-warning']).toBeUndefined();
+
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new Uint8Array([80, 75, 3, 4]).buffer,
+    });
+
+    await api.exportarPeriodoExcel(1);
+
+    const [, exportOptions] = (global.fetch as jest.Mock).mock.calls[1] as [
+      string,
+      { headers: Record<string, string> },
+    ];
+    expect(exportOptions.headers['ngrok-skip-browser-warning']).toBeUndefined();
+  });
 });

@@ -1,5 +1,12 @@
 export type Moneda = 'ARS' | 'USD';
 
+export interface Categoria {
+  id: number;
+  nombre: string;
+  icono: string;
+  color: string;
+}
+
 export interface Periodo {
   id: number;
   mes: number;
@@ -86,7 +93,7 @@ export interface CrearIngresoInput {
   descripcion: string;
   monto: number;
   fecha: string;
-  nota?: string;
+  nota?: string | null;
 }
 
 export interface GetIngresosFiltros {
@@ -111,7 +118,7 @@ export interface CrearGastoInput {
   descripcion: string;
   monto: number;
   fecha: string;
-  nota?: string;
+  nota?: string | null;
 }
 
 export interface CrearAhorroInput {
@@ -119,9 +126,9 @@ export interface CrearAhorroInput {
   descripcion: string;
   monto: number;
   moneda: Moneda;
-  origen?: string;
+  origen?: string | null;
   fecha: string;
-  nota?: string;
+  nota?: string | null;
 }
 
 export interface GetGastosFiltros {
