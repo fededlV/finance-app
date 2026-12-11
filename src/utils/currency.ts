@@ -31,14 +31,14 @@ export const formatArgentineNumber = (cents: number): string => {
   // Obtenemos el signo y el valor absoluto
   const isNegative = value < 0;
   const absValue = Math.abs(value);
-  
+
   const parts = absValue.toFixed(2).split('.');
   let integerPart = parts[0];
   const decimalPart = parts[1];
-  
+
   // Agregar punto para los miles
   integerPart = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  
+
   return `${isNegative ? '-' : ''}${integerPart},${decimalPart}`;
 };
 
@@ -100,10 +100,7 @@ export const maskArgentineInput = (text: string): string => {
 /**
  * Formatea montos en centavos con el prefijo de la moneda correspondiente.
  */
-export const formatMoney = (
-  cents: number,
-  currency: Moneda = 'ARS',
-): string => {
+export const formatMoney = (cents: number, currency: Moneda = 'ARS'): string => {
   const symbol = currency === 'USD' ? 'US$' : '$';
   return `${symbol} ${formatArgentineNumber(cents)}`;
 };

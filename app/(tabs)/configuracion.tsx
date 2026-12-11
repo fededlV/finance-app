@@ -9,38 +9,56 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'nativewind';
 
+type ThemeValue = 'light' | 'dark' | 'system';
+
+interface ThemeOptionProps {
+  title: string;
+  value: ThemeValue;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  selectedScheme: 'light' | 'dark' | undefined;
+  onSelect: (value: ThemeValue) => void;
+}
+
+function ThemeOption({ title, value, icon, selectedScheme, onSelect }: ThemeOptionProps) {
+  const isSelected = selectedScheme === value;
+  return (
+    <TouchableOpacity
+      onPress={() => onSelect(value)}
+      className={`flex-row items-center justify-between p-4 rounded-2xl mb-2 border ${
+        isSelected
+          ? 'bg-[#2D6A4F]/10 border-[#2D6A4F]'
+          : 'bg-gray-50 dark:bg-zinc-900 border-transparent'
+      }`}
+    >
+      <View className="flex-row items-center">
+        <View
+          className={`w-10 h-10 rounded-full items-center justify-center ${isSelected ? 'bg-[#2D6A4F]' : 'bg-gray-200 dark:bg-zinc-800'}`}
+        >
+          <Ionicons name={icon} size={20} color={isSelected ? '#FFF' : '#666'} />
+        </View>
+        <Text
+          className={`ml-3 font-semibold ${isSelected ? 'text-[#2D6A4F]' : 'text-gray-700 dark:text-zinc-300'}`}
+        >
+          {title}
+        </Text>
+      </View>
+      {isSelected && <Ionicons name="checkmark-circle" size={24} color="#2D6A4F" />}
+    </TouchableOpacity>
+  );
+}
+
 export default function ConfiguracionScreen() {
   const { colorScheme, setColorScheme } = useColorScheme();
 
   const handleLogout = () => {
     Alert.alert('Cerrar Sesión', '¿Estás seguro de que deseas salir?', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Cerrar Sesión', style: 'destructive', onPress: () => console.log('Logout placeholder') }
+      {
+        text: 'Cerrar Sesión',
+        style: 'destructive',
+        onPress: () => console.log('Logout placeholder'),
+      },
     ]);
-  };
-
-  const ThemeOption = ({ title, value, icon }: { title: string, value: 'light' | 'dark' | 'system', icon: any }) => {
-    const isSelected = colorScheme === value;
-    return (
-      <TouchableOpacity 
-        onPress={() => setColorScheme(value)}
-        className={`flex-row items-center justify-between p-4 rounded-2xl mb-2 border ${
-          isSelected 
-            ? 'bg-[#2D6A4F]/10 border-[#2D6A4F]' 
-            : 'bg-gray-50 dark:bg-zinc-900 border-transparent'
-        }`}
-      >
-        <View className="flex-row items-center">
-          <View className={`w-10 h-10 rounded-full items-center justify-center ${isSelected ? 'bg-[#2D6A4F]' : 'bg-gray-200 dark:bg-zinc-800'}`}>
-            <Ionicons name={icon} size={20} color={isSelected ? '#FFF' : '#666'} />
-          </View>
-          <Text className={`ml-3 font-semibold ${isSelected ? 'text-[#2D6A4F]' : 'text-gray-700 dark:text-zinc-300'}`}>
-            {title}
-          </Text>
-        </View>
-        {isSelected && <Ionicons name="checkmark-circle" size={24} color="#2D6A4F" />}
-      </TouchableOpacity>
-    );
   };
 
   return (
@@ -55,7 +73,9 @@ export default function ConfiguracionScreen() {
           </View>
           <View className="ml-4">
             <Text className="text-lg font-bold text-gray-900 dark:text-white">Fede</Text>
-            <Text className="text-gray-500 dark:text-zinc-500 text-xs font-semibold">PLAN PREMIUM</Text>
+            <Text className="text-gray-500 dark:text-zinc-500 text-xs font-semibold">
+              PLAN PREMIUM
+            </Text>
           </View>
         </View>
 
@@ -64,16 +84,34 @@ export default function ConfiguracionScreen() {
           APARIENCIA
         </Text>
         <View className="mb-6">
-          <ThemeOption title="Modo Claro" value="light" icon="sunny-outline" />
-          <ThemeOption title="Modo Oscuro" value="dark" icon="moon-outline" />
-          <ThemeOption title="Sistema" value="system" icon="settings-outline" />
+          <ThemeOption
+            title="Modo Claro"
+            value="light"
+            icon="sunny-outline"
+            selectedScheme={colorScheme}
+            onSelect={setColorScheme}
+          />
+          <ThemeOption
+            title="Modo Oscuro"
+            value="dark"
+            icon="moon-outline"
+            selectedScheme={colorScheme}
+            onSelect={setColorScheme}
+          />
+          <ThemeOption
+            title="Sistema"
+            value="system"
+            icon="settings-outline"
+            selectedScheme={colorScheme}
+            onSelect={setColorScheme}
+          />
         </View>
 
         {/* Sección de Cuenta */}
         <Text className="text-[10px] font-bold text-gray-400 dark:text-zinc-500 uppercase mb-3 ml-1 tracking-widest">
           CUENTA
         </Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           onPress={handleLogout}
           className="flex-row items-center p-4 rounded-2xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30"
         >
@@ -82,7 +120,9 @@ export default function ConfiguracionScreen() {
         </TouchableOpacity>
 
         <View className="mt-12 items-center">
-          <Text className="text-gray-400 dark:text-zinc-600 text-[10px] tracking-widest font-bold">FINANCEAPP v1.0.0</Text>
+          <Text className="text-gray-400 dark:text-zinc-600 text-[10px] tracking-widest font-bold">
+            FINANCEAPP v1.0.0
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>

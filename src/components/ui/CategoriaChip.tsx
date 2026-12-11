@@ -14,13 +14,8 @@ interface Props {
 
 const CategoriaChip: React.FC<Props> = ({ label, activo, onPress }) => {
   return (
-    <TouchableOpacity 
-      style={[styles.chip, activo && styles.chipActivo]} 
-      onPress={onPress}
-    >
-      <Text style={[styles.label, activo && styles.labelActivo]}>
-        {label}
-      </Text>
+    <TouchableOpacity style={[styles.chip, activo && styles.chipActivo]} onPress={onPress}>
+      <Text style={[styles.label, activo && styles.labelActivo]}>{label}</Text>
     </TouchableOpacity>
   );
 };

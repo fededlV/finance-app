@@ -1,4 +1,4 @@
-import { Gasto, Resumen, Ahorro } from '../types/finance';
+import { Gasto, Resumen } from '../types/finance';
 
 export const MOCK_RESUMEN: Resumen = {
   periodo: {
@@ -69,7 +69,7 @@ export const MOCK_GASTOS: Gasto[] = [
     periodo_id: 1,
     categoria_id: 4,
     descripcion: 'Gimnasio',
-    monto: 800000,  // $8,000.00
+    monto: 800000, // $8,000.00
     fecha: '2026-05-06',
   },
 ];

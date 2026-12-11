@@ -17,7 +17,6 @@ import type {
   GetIngresosFiltros,
 } from '../types/finance';
 const HANDLED_ERROR_STATUSES = new Set([400, 404, 409, 422, 500]);
-const MONEY_FACTOR = 100;
 
 type RequestMode = 'standard' | 'direct';
 
@@ -109,11 +108,6 @@ const getApiBaseUrl = (): string => {
   return baseUrl.replace(/\/+$/, '');
 };
 
-
-
-const toCents = (value: number): number => Math.round(value * MONEY_FACTOR);
-const fromCents = (value: number): number => value / MONEY_FACTOR;
-
 const toFriendlyError = (error: unknown): Error => {
   if (error instanceof NetworkError || error instanceof ParsingError || error instanceof ApiError) {
     return error;
@@ -127,7 +121,11 @@ const toFriendlyError = (error: unknown): Error => {
     return new ApiError(`Error HTTP ${error.status}: ${error.message}`, error.status);
   }
 
-  if (error instanceof TypeError || error instanceof ReferenceError || error instanceof SyntaxError) {
+  if (
+    error instanceof TypeError ||
+    error instanceof ReferenceError ||
+    error instanceof SyntaxError
+  ) {
     return new ParsingError(`Error de ejecución en el cliente: ${(error as Error).message}`, error);
   }
 
@@ -182,14 +180,18 @@ const request = async <T>(
       },
     });
   } catch (err) {
-    throw new NetworkError('No se pudo conectar con el servidor. Verifica tu conexión de red.', err);
+    throw new NetworkError(
+      'No se pudo conectar con el servidor. Verifica tu conexión de red.',
+      err,
+    );
   }
 
   const jsonBody = await parseJsonBody(response);
 
   if (!response.ok) {
     const payload = (jsonBody ?? {}) as ApiErrorResponse;
-    const message = typeof payload.error === 'string' ? payload.error : `Error HTTP ${response.status}`;
+    const message =
+      typeof payload.error === 'string' ? payload.error : `Error HTTP ${response.status}`;
     throw new ApiRequestError(message, response.status, payload.details);
   }
 
@@ -249,14 +251,18 @@ const normalizeAhorro = (ahorro: AhorroApi | null | undefined): Ahorro => ({
   updated_at: ahorro?.updated_at,
 });
 
-const normalizeGastoPorCategoria = (gastoCat: GastoPorCategoriaApi | null | undefined): GastoPorCategoria => ({
+const normalizeGastoPorCategoria = (
+  gastoCat: GastoPorCategoriaApi | null | undefined,
+): GastoPorCategoria => ({
   categoria_id: gastoCat?.categoria_id ?? 0,
   nombre: gastoCat?.nombre ?? '',
   total: gastoCat?.total ?? 0,
   porcentaje: gastoCat?.porcentaje ?? 0,
 });
 
-const normalizePresupuestoEstado = (presupuestoEst: PresupuestoEstadoApi | null | undefined): PresupuestoEstado => ({
+const normalizePresupuestoEstado = (
+  presupuestoEst: PresupuestoEstadoApi | null | undefined,
+): PresupuestoEstado => ({
   categoria_id: presupuestoEst?.categoria_id ?? 0,
   limite: presupuestoEst?.limite ?? 0,
   gastado: presupuestoEst?.gastado ?? 0,
@@ -307,13 +313,10 @@ export const api = {
         dinero_inicial: data.dinero_inicial,
       };
 
-      const periodo = await request<PeriodoApi>(
-        '/periodos',
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
+      const periodo = await request<PeriodoApi>('/periodos', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
 
       return normalizePeriodo(periodo);
     } catch (error) {
@@ -331,13 +334,10 @@ export const api = {
         payload.tipo_cambio_usd = data.tipo_cambio_usd;
       }
 
-      const periodo = await request<PeriodoApi>(
-        `/periodos/${id}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        },
-      );
+      const periodo = await request<PeriodoApi>(`/periodos/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
 
       return normalizePeriodo(periodo);
     } catch (error) {
@@ -362,13 +362,10 @@ export const api = {
         monto: data.monto,
       };
 
-      const gasto = await request<GastoApi>(
-        '/gastos',
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
+      const gasto = await request<GastoApi>('/gastos', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
 
       return normalizeGasto(gasto);
     } catch (error) {
@@ -392,13 +389,10 @@ export const api = {
         monto: data.monto,
       };
 
-      const ahorro = await request<AhorroApi>(
-        '/ahorros',
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
+      const ahorro = await request<AhorroApi>('/ahorros', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
 
       return normalizeAhorro(ahorro);
     } catch (error) {
@@ -408,7 +402,11 @@ export const api = {
 
   async getResumen(periodo_id: number): Promise<Resumen> {
     try {
-      const resumen = await request<ResumenApi>(`/resumen/${periodo_id}`, { method: 'GET' }, 'direct');
+      const resumen = await request<ResumenApi>(
+        `/resumen/${periodo_id}`,
+        { method: 'GET' },
+        'direct',
+      );
       return normalizeResumen(resumen);
     } catch (error) {
       throw toFriendlyError(error);
@@ -440,13 +438,10 @@ export const api = {
         monto: data.monto,
       };
 
-      const ingreso = await request<IngresoApi>(
-        '/ingresos',
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
+      const ingreso = await request<IngresoApi>('/ingresos', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
 
       return normalizeIngreso(ingreso);
     } catch (error) {
@@ -456,13 +451,10 @@ export const api = {
 
   async actualizarGasto(id: number, data: Partial<CrearGastoInput>): Promise<Gasto> {
     try {
-      const gasto = await request<GastoApi>(
-        `/gastos/${id}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(data),
-        },
-      );
+      const gasto = await request<GastoApi>(`/gastos/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
       return normalizeGasto(gasto);
     } catch (error) {
       throw toFriendlyError(error);
@@ -479,13 +471,10 @@ export const api = {
 
   async actualizarAhorro(id: number, data: Partial<CrearAhorroInput>): Promise<Ahorro> {
     try {
-      const ahorro = await request<AhorroApi>(
-        `/ahorros/${id}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(data),
-        },
-      );
+      const ahorro = await request<AhorroApi>(`/ahorros/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
       return normalizeAhorro(ahorro);
     } catch (error) {
       throw toFriendlyError(error);
@@ -502,13 +491,10 @@ export const api = {
 
   async actualizarIngreso(id: number, data: Partial<CrearIngresoInput>): Promise<Ingreso> {
     try {
-      const ingreso = await request<IngresoApi>(
-        `/ingresos/${id}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(data),
-        },
-      );
+      const ingreso = await request<IngresoApi>(`/ingresos/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
       return normalizeIngreso(ingreso);
     } catch (error) {
       throw toFriendlyError(error);
@@ -545,7 +531,7 @@ export const api = {
       if (!response.ok) {
         let errMsg = `Error HTTP ${response.status}`;
         try {
-          const jsonBody = await response.json() as any;
+          const jsonBody = (await response.json()) as any;
           if (jsonBody && typeof jsonBody.error === 'string') {
             errMsg = jsonBody.error;
           }

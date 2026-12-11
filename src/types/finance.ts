@@ -105,7 +105,6 @@ export interface ActualizarPeriodoInput {
   tipo_cambio_usd?: number | null;
 }
 
-
 export interface CrearGastoInput {
   periodo_id: number;
   categoria_id: number;

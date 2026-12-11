@@ -1,6 +1,6 @@
-import React from "react";
-import { View, Text, Pressable } from "react-native";
-import { useRouter } from "expo-router";
+import React from 'react';
+import { View, Text, Pressable } from 'react-native';
+import { useRouter } from 'expo-router';
 
 /**
  * HomeScreen: Pantalla de inicio para verificar el tema AMOLED y layout responsivo.
@@ -19,16 +19,14 @@ export default function LandingScreen() {
           Gestión financiera premium con estética One UI y modo AMOLED.
         </Text>
       </View>
-      
+
       {/* Botón interactivo para navegar a la app principal */}
       <View className="absolute bottom-12 w-full px-6">
-        <Pressable 
-          onPress={() => router.replace("/(tabs)")}
+        <Pressable
+          onPress={() => router.replace('/(tabs)')}
           className="bg-zinc-900 h-16 rounded-3xl items-center justify-center active:bg-zinc-800"
         >
-          <Text className="text-white font-semibold text-base">
-            Comenzar
-          </Text>
+          <Text className="text-white font-semibold text-base">Comenzar</Text>
         </Pressable>
       </View>
     </View>
