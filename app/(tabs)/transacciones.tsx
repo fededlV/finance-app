@@ -4,7 +4,16 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import { View, Text, FlatList, ScrollView, Pressable, Alert, ActivityIndicator, TextInput } from 'react-native';
+import {
+  View,
+  Text,
+  FlatList,
+  ScrollView,
+  Pressable,
+  Alert,
+  ActivityIndicator,
+  TextInput,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -19,19 +28,19 @@ import { Periodo } from '../../src/types/finance';
 export default function TransaccionesScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
-  
-  const transacciones = useFinanceStore(state => state.transacciones) ?? [];
-  const deleteTransaccion = useFinanceStore(state => state.deleteTransaccion);
-  const isLoading = useFinanceStore(state => state.isLoading);
-  const fetchDatos = useFinanceStore(state => state.fetchDatos);
-  const periodo = useFinanceStore(state => state.periodo);
-  const periodos = useFinanceStore(state => state.periodos) ?? [];
-  
+
+  const transacciones = useFinanceStore((state) => state.transacciones) ?? [];
+  const deleteTransaccion = useFinanceStore((state) => state.deleteTransaccion);
+  const isLoading = useFinanceStore((state) => state.isLoading);
+  const fetchDatos = useFinanceStore((state) => state.fetchDatos);
+  const periodo = useFinanceStore((state) => state.periodo);
+  const periodos = useFinanceStore((state) => state.periodos) ?? [];
+
   // Tab activa: 'gasto' | 'ingreso' | 'ahorro'
   const [activeTab, setActiveTab] = useState<TipoTransaccion>(
-    (params.tipo as TipoTransaccion) || 'gasto'
+    (params.tipo as TipoTransaccion) || 'gasto',
   );
-  
+
   // Filtros locales
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -41,66 +50,85 @@ export default function TransaccionesScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchDatos();
-    }, [fetchDatos])
+    }, [fetchDatos]),
   );
 
-  const data = transacciones.filter(t => t?.tipo === activeTab);
-  
+  const data = transacciones.filter((t) => t?.tipo === activeTab);
+
   // Combinar filtros
   let filteredData = data;
 
   if (searchQuery.trim()) {
-    filteredData = filteredData.filter(t => 
-      t.descripcion.toLowerCase().includes(searchQuery.trim().toLowerCase())
+    filteredData = filteredData.filter((t) =>
+      t.descripcion.toLowerCase().includes(searchQuery.trim().toLowerCase()),
     );
   }
 
   if (activeTab === 'gasto' && categoriaSeleccionada) {
-    filteredData = filteredData.filter(g => g?.categoria === categoriaSeleccionada);
+    filteredData = filteredData.filter((g) => g?.categoria === categoriaSeleccionada);
   }
 
   if (fechaDesde.trim()) {
-    filteredData = filteredData.filter(t => t.fecha >= fechaDesde.trim());
+    filteredData = filteredData.filter((t) => t.fecha >= fechaDesde.trim());
   }
 
   if (fechaHasta.trim()) {
-    filteredData = filteredData.filter(t => t.fecha <= fechaHasta.trim());
+    filteredData = filteredData.filter((t) => t.fecha <= fechaHasta.trim());
   }
 
   const confirmDelete = (id: string) => {
     if (id.startsWith('i-') && !id.startsWith('i-db-')) {
-      Alert.alert('Acción no permitida', 'No se puede eliminar la transacción virtual de dinero inicial.');
+      Alert.alert(
+        'Acción no permitida',
+        'No se puede eliminar la transacción virtual de dinero inicial.',
+      );
       return;
     }
 
     Alert.alert('Eliminar registro', '¿Estás seguro de que querés eliminar este registro?', [
       { text: 'Cancelar', style: 'cancel' },
-      { 
-        text: 'Eliminar', 
-        style: 'destructive', 
+      {
+        text: 'Eliminar',
+        style: 'destructive',
         onPress: async () => {
           try {
             await deleteTransaccion(id);
           } catch (err) {
-            Alert.alert('Error', err instanceof Error ? err.message : 'No se pudo eliminar la transacción.');
+            Alert.alert(
+              'Error',
+              err instanceof Error ? err.message : 'No se pudo eliminar la transacción.',
+            );
           }
-        } 
-      }
+        },
+      },
     ]);
   };
 
   const getTabTitle = () => {
     switch (activeTab) {
-      case 'ingreso': return 'Ingresos';
-      case 'ahorro': return 'Ahorros';
-      default: return 'Gastos';
+      case 'ingreso':
+        return 'Ingresos';
+      case 'ahorro':
+        return 'Ahorros';
+      default:
+        return 'Gastos';
     }
   };
 
   const getPeriodLabel = (p: Periodo) => {
     const meses = [
-      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
     ];
     return `${meses[p.mes - 1]} ${p.anio}`;
   };
@@ -120,7 +148,11 @@ export default function TransaccionesScreen() {
       {/* Selector de Períodos */}
       {periodos && periodos.length > 0 && (
         <View className="bg-white dark:bg-black py-3 border-b border-gray-100 dark:border-zinc-900">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 20 }}
+          >
             {periodos.map((p) => {
               const isSelected = periodo?.id === p.id;
               return (
@@ -169,7 +201,12 @@ export default function TransaccionesScreen() {
         {/* Inputs de Rango de Fechas */}
         <View className="flex-row justify-between items-center mt-2">
           <View className="w-[47%] flex-row items-center bg-gray-100 dark:bg-zinc-900 px-2.5 py-2 rounded-xl border border-gray-200/50 dark:border-zinc-800/80">
-            <Ionicons name="calendar-outline" size={14} color="#71717a" style={{ marginRight: 4 }} />
+            <Ionicons
+              name="calendar-outline"
+              size={14}
+              color="#71717a"
+              style={{ marginRight: 4 }}
+            />
             <TextInput
               placeholder="Desde: AAAA-MM-DD"
               placeholderTextColor="#71717a"
@@ -183,11 +220,16 @@ export default function TransaccionesScreen() {
               </Pressable>
             )}
           </View>
-          
+
           <Text className="text-gray-400 dark:text-zinc-600 text-xs">a</Text>
 
           <View className="w-[47%] flex-row items-center bg-gray-100 dark:bg-zinc-900 px-2.5 py-2 rounded-xl border border-gray-200/50 dark:border-zinc-800/80">
-            <Ionicons name="calendar-outline" size={14} color="#71717a" style={{ marginRight: 4 }} />
+            <Ionicons
+              name="calendar-outline"
+              size={14}
+              color="#71717a"
+              style={{ marginRight: 4 }}
+            />
             <TextInput
               placeholder="Hasta: AAAA-MM-DD"
               placeholderTextColor="#71717a"
@@ -207,11 +249,13 @@ export default function TransaccionesScreen() {
       {/* Tab Selector Segmentado */}
       <View className="px-5 pt-4 pb-2 bg-white dark:bg-black">
         <View className="flex-row bg-zinc-100 dark:bg-zinc-900 p-1.5 rounded-2xl">
-          {([
-            { key: 'gasto', label: 'Gastos' },
-            { key: 'ingreso', label: 'Ingresos' },
-            { key: 'ahorro', label: 'Ahorros' }
-          ] as const).map((tab) => {
+          {(
+            [
+              { key: 'gasto', label: 'Gastos' },
+              { key: 'ingreso', label: 'Ingresos' },
+              { key: 'ahorro', label: 'Ahorros' },
+            ] as const
+          ).map((tab) => {
             const isActive = activeTab === tab.key;
             return (
               <Pressable
@@ -224,7 +268,7 @@ export default function TransaccionesScreen() {
                   isActive ? 'bg-[#2D6A4F]' : 'bg-transparent'
                 }`}
               >
-                <Text 
+                <Text
                   className={`font-semibold text-sm ${
                     isActive ? 'text-white' : 'text-gray-500 dark:text-zinc-400'
                   }`}
@@ -240,18 +284,22 @@ export default function TransaccionesScreen() {
       {/* Chips de Categorías (solo para Gastos) */}
       {activeTab === 'gasto' && (
         <View className="bg-white dark:bg-black py-3">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
-            <CategoriaChip 
-              label="Todos" 
-              activo={categoriaSeleccionada === null} 
-              onPress={() => setCategoriaSeleccionada(null)} 
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 20 }}
+          >
+            <CategoriaChip
+              label="Todos"
+              activo={categoriaSeleccionada === null}
+              onPress={() => setCategoriaSeleccionada(null)}
             />
-            {CATEGORIAS.filter(cat => cat.id !== 'ahorro' && cat.id !== 'trabajo').map(cat => (
-              <CategoriaChip 
+            {CATEGORIAS.filter((cat) => cat.id !== 'ahorro' && cat.id !== 'trabajo').map((cat) => (
+              <CategoriaChip
                 key={cat.id}
-                label={cat.nombre} 
-                activo={categoriaSeleccionada === cat.id} 
-                onPress={() => setCategoriaSeleccionada(cat.id)} 
+                label={cat.nombre}
+                activo={categoriaSeleccionada === cat.id}
+                onPress={() => setCategoriaSeleccionada(cat.id)}
               />
             ))}
           </ScrollView>
@@ -266,12 +314,15 @@ export default function TransaccionesScreen() {
       ) : (
         <FlatList
           data={filteredData}
-          keyExtractor={item => item.id}
+          keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <Pressable 
+            <Pressable
               onPress={() => {
                 if (item.id.startsWith('i-') && !item.id.startsWith('i-db-')) {
-                  Alert.alert('Información', 'El dinero inicial se edita configurando el período desde la pantalla de inicio.');
+                  Alert.alert(
+                    'Información',
+                    'El dinero inicial se edita configurando el período desde la pantalla de inicio.',
+                  );
                   return;
                 }
                 router.push({ pathname: '/editar-transaccion', params: { id: item.id } });
@@ -285,7 +336,9 @@ export default function TransaccionesScreen() {
           contentContainerStyle={{ padding: 20 }}
           ListEmptyComponent={
             <View className="items-center mt-10">
-              <Text className="text-gray-400 dark:text-zinc-500 text-base">No hay registros en esta categoría.</Text>
+              <Text className="text-gray-400 dark:text-zinc-500 text-base">
+                No hay registros en esta categoría.
+              </Text>
             </View>
           }
         />

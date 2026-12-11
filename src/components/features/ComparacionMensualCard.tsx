@@ -20,12 +20,17 @@ const ComparacionMensualCard: React.FC<Props> = ({ actual = 0, anterior = 0, tit
   const safeAnterior = anterior ?? 0;
   const diferencia = safeActual - safeAnterior;
   const porcentaje = safeAnterior > 0 ? (Math.abs(diferencia) / safeAnterior) * 100 : 0;
-  
+
   const esExito = tipo === 'gasto' ? safeActual < safeAnterior : safeActual > safeAnterior;
   const color = esExito ? '#52B788' : '#791F1F';
-  const icon = tipo === 'gasto' 
-    ? (safeActual < safeAnterior ? 'arrow-down' : 'arrow-up')
-    : (safeActual > safeAnterior ? 'arrow-up' : 'arrow-down');
+  const icon =
+    tipo === 'gasto'
+      ? safeActual < safeAnterior
+        ? 'arrow-down'
+        : 'arrow-up'
+      : safeActual > safeAnterior
+        ? 'arrow-up'
+        : 'arrow-down';
 
   const formatCurrency = (monto: number) => {
     return formatMoney(monto ?? 0, 'ARS');
@@ -45,7 +50,7 @@ const ComparacionMensualCard: React.FC<Props> = ({ actual = 0, anterior = 0, tit
             vs {formatCurrency(anterior)} mes ant.
           </Text>
         </View>
-        <View 
+        <View
           className="flex-row items-center px-3 py-1.5 rounded-xl"
           style={{ backgroundColor: color + '15' }}
         >

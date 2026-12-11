@@ -16,55 +16,52 @@ import { api, NetworkError } from '../../src/services/api';
 import { maskArgentineInput, parseArgentineToCents } from '../../src/utils/currency';
 
 // ✅ Componente separado, fuera de HomeScreen
-function ListHeader({ balance }: { balance: { total: number; ingresos: number; egresos: number; ahorros: number } }) {
+function ListHeader({
+  balance,
+}: {
+  balance: { total: number; ingresos: number; egresos: number; ahorros: number };
+}) {
   const router = useRouter();
-  
+
   return (
     <View className="px-5 py-6">
       <View className="flex-row justify-between items-center mb-4">
-        <Text className="text-zinc-500 text-base">
-          Hola, Fede 👋
-        </Text>
-        <Pressable 
+        <Text className="text-zinc-500 text-base">Hola, Fede 👋</Text>
+        <Pressable
           onPress={() => router.push('/agregar-transaccion')}
           className="bg-[#2D6A4F] px-4 py-2 rounded-xl active:opacity-80"
         >
           <Text className="text-white font-bold text-sm">+ Nuevo</Text>
         </Pressable>
       </View>
-      
+
       <SaldoCard titulo="Saldo Total" monto={balance.total} tipo="principal" />
 
       <View className="flex-row justify-between">
-        <SaldoCard 
-          titulo="Ingresos" 
-          monto={balance.ingresos} 
+        <SaldoCard
+          titulo="Ingresos"
+          monto={balance.ingresos}
           color="#27500A"
           onPress={() => router.push({ pathname: '/transacciones', params: { tipo: 'ingreso' } })}
         />
-        <SaldoCard 
-          titulo="Egresos" 
-          monto={balance.egresos} 
-          color="#791F1F" 
+        <SaldoCard
+          titulo="Egresos"
+          monto={balance.egresos}
+          color="#791F1F"
           onPress={() => router.push({ pathname: '/transacciones', params: { tipo: 'gasto' } })}
         />
       </View>
 
-      <SaldoCard 
-        titulo="Ahorros" 
-        monto={balance.ahorros} 
-        color="#185FA5" 
+      <SaldoCard
+        titulo="Ahorros"
+        monto={balance.ahorros}
+        color="#185FA5"
         onPress={() => router.push({ pathname: '/transacciones', params: { tipo: 'ahorro' } })}
       />
 
       <View className="flex-row justify-between items-center mt-6 mb-3">
-        <Text className="text-white text-xl font-bold">
-          Últimas Transacciones
-        </Text>
-        <Pressable 
-          onPress={() => router.push('/transacciones')}
-          className="active:opacity-70"
-        >
+        <Text className="text-white text-xl font-bold">Últimas Transacciones</Text>
+        <Pressable onPress={() => router.push('/transacciones')} className="active:opacity-70">
           <Text className="text-[#2D6A4F] text-sm font-semibold">Ver todo</Text>
         </Pressable>
       </View>
@@ -73,20 +70,30 @@ function ListHeader({ balance }: { balance: { total: number; ingresos: number; e
 }
 
 const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
 ];
 
-function InicializarPeriodoForm({ 
-  periodoId, 
-  mes, 
-  anio, 
-  onComplete 
-}: { 
-  periodoId: number; 
-  mes: number; 
-  anio: number; 
-  onComplete: () => void 
+function InicializarPeriodoForm({
+  periodoId,
+  mes,
+  anio,
+  onComplete,
+}: {
+  periodoId: number;
+  mes: number;
+  anio: number;
+  onComplete: () => void;
 }) {
   const [dineroInicial, setDineroInicial] = useState('');
   const [tipoCambioUsd, setTipoCambioUsd] = useState('');
@@ -114,12 +121,12 @@ function InicializarPeriodoForm({
           mes,
           anio,
           dinero_inicial: rawCents,
-          tipo_cambio_usd: tc
+          tipo_cambio_usd: tc,
         });
       } else {
         await api.actualizarPeriodo(periodoId, {
           dinero_inicial: rawCents,
-          tipo_cambio_usd: tc
+          tipo_cambio_usd: tc,
         });
       }
       onComplete();
@@ -139,9 +146,7 @@ function InicializarPeriodoForm({
           <View className="w-16 h-16 bg-[#2D6A4F]/20 rounded-full items-center justify-center mb-4">
             <Ionicons name="wallet-outline" size={32} color="#2D6A4F" />
           </View>
-          <Text className="text-white text-3xl font-extrabold text-center">
-            Configurar Período
-          </Text>
+          <Text className="text-white text-3xl font-extrabold text-center">Configurar Período</Text>
           <Text className="text-zinc-500 text-sm mt-2 text-center">
             Comienza el mes de {nombreMes} {anio} ingresando tus fondos iniciales.
           </Text>
@@ -206,7 +211,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       refetch();
-    }, [refetch])
+    }, [refetch]),
   );
 
   if (isLoading && ultimasTransacciones.length === 0) {
@@ -233,8 +238,8 @@ export default function HomeScreen() {
     const isNetworkError = error instanceof NetworkError;
     const iconName = isNetworkError ? 'cloud-offline-outline' : 'alert-circle-outline';
     const errorTitle = isNetworkError ? 'Sin Conexión' : 'Error del Sistema';
-    const errorDesc = isNetworkError 
-      ? 'No pudimos conectarnos al servidor. Por favor, verifica tu conexión de red.' 
+    const errorDesc = isNetworkError
+      ? 'No pudimos conectarnos al servidor. Por favor, verifica tu conexión de red.'
       : 'Ocurrió un error al procesar la información. Vuelve a intentarlo en unos momentos.';
 
     return (
@@ -243,14 +248,12 @@ export default function HomeScreen() {
           <View className="w-16 h-16 bg-[#2D6A4F]/10 rounded-full items-center justify-center mb-6">
             <Ionicons name={iconName as any} size={32} color="#2D6A4F" />
           </View>
-          <Text className="text-white text-xl font-bold text-center mb-2">
-            {errorTitle}
-          </Text>
+          <Text className="text-white text-xl font-bold text-center mb-2">{errorTitle}</Text>
           <Text className="text-zinc-500 text-sm text-center mb-8 px-2 leading-relaxed">
             {errorDesc}
           </Text>
-          
-          <Pressable 
+
+          <Pressable
             onPress={refetch}
             className="bg-[#2D6A4F] px-6 py-4 rounded-2xl active:opacity-90 w-full items-center shadow-lg"
           >
@@ -270,7 +273,10 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => {
               if (item.id.startsWith('i-') && !item.id.startsWith('i-db-')) {
-                Alert.alert('Información', 'El dinero inicial se edita configurando el período desde la pantalla de inicio.');
+                Alert.alert(
+                  'Información',
+                  'El dinero inicial se edita configurando el período desde la pantalla de inicio.',
+                );
                 return;
               }
               router.push({ pathname: '/editar-transaccion', params: { id: item.id } });
@@ -287,9 +293,7 @@ export default function HomeScreen() {
             <View className="w-16 h-16 bg-[#2D6A4F]/10 rounded-full items-center justify-center mb-4">
               <Ionicons name="receipt-outline" size={28} color="#2D6A4F" />
             </View>
-            <Text className="text-white text-lg font-bold text-center">
-              No hay transacciones
-            </Text>
+            <Text className="text-white text-lg font-bold text-center">No hay transacciones</Text>
             <Text className="text-zinc-500 text-sm text-center mt-2 max-w-xs leading-relaxed">
               Aún no has agregado movimientos a este período. Comienza presionando "+ Nuevo" arriba.
             </Text>

@@ -37,13 +37,13 @@ interface FinanceState {
 
 export function getCategoriaIdByKey(key: string): number {
   const mapping: Record<string, number> = {
-    'comida': 1,
-    'transporte': 2,
-    'salud': 3,
-    'ocio': 4,
-    'hogar': 5,
-    'educacion': 7,
-    'otro': 8,
+    comida: 1,
+    transporte: 2,
+    salud: 3,
+    ocio: 4,
+    hogar: 5,
+    educacion: 7,
+    otro: 8,
   };
   return mapping[key] || 8;
 }
@@ -99,7 +99,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       try {
         periodosList = await api.getPeriodos();
         if (periodoId && periodoId > 0) {
-          const found = periodosList.find(p => p.id === periodoId);
+          const found = periodosList.find((p) => p.id === periodoId);
           if (found) {
             currentPeriod = found;
           } else {
@@ -156,7 +156,9 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       ingresosData = ingresos;
 
       const tipoCambio = currentPeriod.tipo_cambio_usd ?? 1;
-      const totalAhorradoArs = (resumenData?.total_ahorrado_ars ?? 0) + ((resumenData?.total_ahorrado_usd ?? 0) * tipoCambio);
+      const totalAhorradoArs =
+        (resumenData?.total_ahorrado_ars ?? 0) +
+        (resumenData?.total_ahorrado_usd ?? 0) * tipoCambio;
 
       const frequency: Record<string, number> = {};
       const transaccionesGastos: Transaccion[] = (gastosData ?? []).map((g) => {
@@ -204,7 +206,12 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         fecha: currentPeriod.created_at ? currentPeriod.created_at.split('T')[0] : '2026-05-01',
       };
 
-      const todas = [transaccionInicial, ...transaccionesIngresos, ...transaccionesGastos, ...transaccionesAhorros];
+      const todas = [
+        transaccionInicial,
+        ...transaccionesIngresos,
+        ...transaccionesGastos,
+        ...transaccionesAhorros,
+      ];
 
       set({
         periodo: currentPeriod,
@@ -223,7 +230,10 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         error: null,
       });
     } catch (err) {
-      set({ isLoading: false, error: err instanceof Error ? err : new Error('Error al cargar datos.') });
+      set({
+        isLoading: false,
+        error: err instanceof Error ? err : new Error('Error al cargar datos.'),
+      });
     }
   },
 
@@ -283,7 +293,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       const currentPeriodId = get().periodo?.id;
       if (currentPeriodId) {
         await api.actualizarPeriodo(currentPeriodId, {
-          dinero_inicial: updates.data.monto
+          dinero_inicial: updates.data.monto,
         });
       }
     } else {
@@ -301,7 +311,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         // Create new transaction in target type
         const payload = {
           ...updates.data,
-          periodo_id: currentPeriodId
+          periodo_id: currentPeriodId,
         };
 
         if (updates.tipo === 'gasto') {
@@ -328,7 +338,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     if (currentPeriodId) {
       await get().fetchDatos(currentPeriodId);
     }
-  }
+  },
 }));
 
 // Selectores fuera del store
@@ -341,16 +351,16 @@ export const selectUltimas5 = (state: FinanceState) => {
 };
 
 export const selectGastosPorCategoria = (state: FinanceState) => {
-  const gastos = state.transacciones.filter(t => t.tipo === 'gasto');
+  const gastos = state.transacciones.filter((t) => t.tipo === 'gasto');
   const mapa: Record<string, number> = {};
-  
-  gastos.forEach(g => { 
-    mapa[g.categoria] = (mapa[g.categoria] || 0) + g.monto; 
+
+  gastos.forEach((g) => {
+    mapa[g.categoria] = (mapa[g.categoria] || 0) + g.monto;
   });
 
-  return Object.keys(mapa).map(key => ({ 
-    x: CATEGORIAS.find(c => c.id === key)?.nombre || key, 
-    y: mapa[key] 
+  return Object.keys(mapa).map((key) => ({
+    x: CATEGORIAS.find((c) => c.id === key)?.nombre || key,
+    y: mapa[key],
   }));
 };
 

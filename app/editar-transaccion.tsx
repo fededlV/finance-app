@@ -4,24 +4,28 @@
  * Ubicación: app/editar-transaccion.tsx
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  Pressable, 
-  KeyboardAvoidingView, 
-  Platform, 
+import React, { useState, useMemo } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   Alert,
-  ActivityIndicator
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useFinanceStore, getCategoriaIdByKey } from '../src/store/useFinanceStore';
 import { TipoTransaccion } from '../src/types';
-import { maskArgentineInput, parseArgentineToCents, formatArgentineNumber } from '../src/utils/currency';
+import {
+  maskArgentineInput,
+  parseArgentineToCents,
+  formatArgentineNumber,
+} from '../src/utils/currency';
 
 export default function EditarTransaccionScreen() {
   const router = useRouter();
@@ -37,6 +41,7 @@ export default function EditarTransaccionScreen() {
   }, [transacciones, id]);
 
   // Estado del formulario
+  const [syncedId, setSyncedId] = useState<string | null>(null);
   const [monto, setMonto] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [tipo, setTipo] = useState<TipoTransaccion>('gasto');
@@ -45,22 +50,23 @@ export default function EditarTransaccionScreen() {
   const [origen, setOrigen] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Cargar valores iniciales
-  useEffect(() => {
-    if (transaccion) {
-      // If it's a USD saving, pre-populate with the original USD cents. Otherwise, normal cents.
-      const displayCents = transaccion.tipo === 'ahorro' && transaccion.moneda === 'USD' && transaccion.montoOriginal !== undefined
+  // Sincronizar valores iniciales cuando llega o cambia la transacción
+  if (transaccion && transaccion.id !== syncedId) {
+    const displayCents =
+      transaccion.tipo === 'ahorro' &&
+      transaccion.moneda === 'USD' &&
+      transaccion.montoOriginal !== undefined
         ? transaccion.montoOriginal
         : transaccion.monto;
-      
-      setMonto(formatArgentineNumber(displayCents));
-      setDescripcion(transaccion.descripcion);
-      setTipo(transaccion.tipo);
-      setCategoria(transaccion.categoria);
-      setMoneda(transaccion.moneda || 'ARS');
-      setOrigen(transaccion.origen || '');
-    }
-  }, [transaccion]);
+
+    setSyncedId(transaccion.id);
+    setMonto(formatArgentineNumber(displayCents));
+    setDescripcion(transaccion.descripcion);
+    setTipo(transaccion.tipo);
+    setCategoria(transaccion.categoria);
+    setMoneda(transaccion.moneda || 'ARS');
+    setOrigen(transaccion.origen || '');
+  }
 
   if (!transaccion) {
     return (
@@ -82,7 +88,7 @@ export default function EditarTransaccionScreen() {
 
     try {
       let dataPayload: any = {
-        descripcion: descripcion || (tipo.charAt(0).toUpperCase() + tipo.slice(1)),
+        descripcion: descripcion || tipo.charAt(0).toUpperCase() + tipo.slice(1),
         monto: rawCents,
         fecha: transaccion.fecha,
       };
@@ -107,7 +113,10 @@ export default function EditarTransaccionScreen() {
       router.back();
     } catch (err) {
       setIsSubmitting(false);
-      Alert.alert('Error', err instanceof Error ? err.message : 'Error al actualizar la transacción.');
+      Alert.alert(
+        'Error',
+        err instanceof Error ? err.message : 'Error al actualizar la transacción.',
+      );
     }
   };
 
@@ -125,7 +134,10 @@ export default function EditarTransaccionScreen() {
             router.back();
           } catch (err) {
             setIsSubmitting(false);
-            Alert.alert('Error', err instanceof Error ? err.message : 'No se pudo eliminar la transacción.');
+            Alert.alert(
+              'Error',
+              err instanceof Error ? err.message : 'No se pudo eliminar la transacción.',
+            );
           }
         },
       },
@@ -134,11 +146,11 @@ export default function EditarTransaccionScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-black">
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         className="flex-1"
       >
-        <ScrollView 
+        <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -146,9 +158,7 @@ export default function EditarTransaccionScreen() {
           {/* Header */}
           <View className="px-6 pt-4 pb-8 flex-row justify-between items-center">
             <View>
-              <Text className="text-white text-4xl font-bold tracking-tight">
-                Editar Registro
-              </Text>
+              <Text className="text-white text-4xl font-bold tracking-tight">Editar Registro</Text>
               <Text className="text-zinc-500 text-lg mt-1">
                 Modifica los detalles de tu operación
               </Text>
@@ -174,7 +184,7 @@ export default function EditarTransaccionScreen() {
                       isActive ? 'bg-[#2D6A4F]' : 'bg-transparent'
                     }`}
                   >
-                    <Text 
+                    <Text
                       className={`font-semibold capitalize ${
                         isActive ? 'text-white' : 'text-zinc-400'
                       }`}
@@ -236,17 +246,17 @@ export default function EditarTransaccionScreen() {
                         key={cat.key}
                         onPress={() => setCategoria(cat.key)}
                         className={`w-[48%] flex-row items-center p-3.5 rounded-2xl mb-3 border ${
-                          isSelected 
-                            ? 'bg-[#2D6A4F]/20 border-[#2D6A4F]' 
+                          isSelected
+                            ? 'bg-[#2D6A4F]/20 border-[#2D6A4F]'
                             : 'bg-zinc-900 border-zinc-800'
                         }`}
                       >
-                        <Ionicons 
-                          name={cat.icon as any} 
-                          size={20} 
-                          color={isSelected ? '#2D6A4F' : '#a1a1aa'} 
+                        <Ionicons
+                          name={cat.icon as any}
+                          size={20}
+                          color={isSelected ? '#2D6A4F' : '#a1a1aa'}
                         />
-                        <Text 
+                        <Text
                           className={`ml-2 font-semibold text-sm ${
                             isSelected ? 'text-white' : 'text-zinc-400'
                           }`}
@@ -275,10 +285,8 @@ export default function EditarTransaccionScreen() {
                             isActive ? 'bg-[#185FA5]' : 'bg-transparent'
                           }`}
                         >
-                          <Text 
-                            className={`font-semibold ${
-                              isActive ? 'text-white' : 'text-zinc-400'
-                            }`}
+                          <Text
+                            className={`font-semibold ${isActive ? 'text-white' : 'text-zinc-400'}`}
                           >
                             {m}
                           </Text>
@@ -288,7 +296,9 @@ export default function EditarTransaccionScreen() {
                   </View>
                 </View>
                 <View className="mt-4">
-                  <Text className="text-zinc-500 text-sm mb-2 ml-1">Origen (Sueldo, Regalo, Aguinaldo, etc.)</Text>
+                  <Text className="text-zinc-500 text-sm mb-2 ml-1">
+                    Origen (Sueldo, Regalo, Aguinaldo, etc.)
+                  </Text>
                   <TextInput
                     className="bg-zinc-900 text-white p-4 rounded-2xl text-lg border border-zinc-800 focus:border-[#2D6A4F]"
                     placeholder="Ej. Sueldo, Regalo, Ahorro..."
@@ -321,9 +331,7 @@ export default function EditarTransaccionScreen() {
               onPress={() => router.back()}
               className="w-full py-4 rounded-2xl items-center justify-center border border-zinc-800 active:bg-zinc-900"
             >
-              <Text className="text-zinc-400 text-lg font-semibold">
-                Cancelar
-              </Text>
+              <Text className="text-zinc-400 text-lg font-semibold">Cancelar</Text>
             </Pressable>
           </View>
         </ScrollView>
