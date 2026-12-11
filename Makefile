@@ -29,10 +29,11 @@ test-diff:
 	npm run test:diff
 
 build:
-	@echo "TODO: configure 'build' in Makefile" >&2; exit 1
+	rm -rf .expo/dry-run
+	EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_URL=https://example.invalid npx --no-install expo export --platform android --output-dir .expo/dry-run
 
 scan:
-	npm audit --omit=dev --audit-level=high
+	./scripts/sca-gate.sh
 
 e2e:
 	@echo "TODO: configure 'e2e' in Makefile" >&2; exit 1
