@@ -32,7 +32,7 @@ Remediate the pre-existing production high/critical npm audit advisories in `fin
 - **S1 — Zero Critical Advisories & Baseline Cleared/Minimized:**
   - *Given* updated `package.json`, `package-lock.json`, and `.github/sca-baseline.json`,
   - *When* running `make scan`,
-  - *Then* it exits `0`, **0** `critical` advisories remain, and `total_high_critical` is `0` (or at most `1` documented CJS-blocked `decode-uri-component` entry matching `baseline_count`).
+  - *Then* it exits `0`, **0** `critical` advisories remain, and only documented Expo SDK 54 breaking-API blockers (`decode-uri-component@0.5.1` ESM-only, `image-size@2.x` DataView API in `metro@0.83.3`, `tar@8.x` Promise API in `@expo/cli@54`) remain in `.github/sca-baseline.json` matching `total_high_critical == baseline_count`.
 
 - **S2 — No Runtime / Bundler Regressions:**
   - *Given* the updated dependency tree,
