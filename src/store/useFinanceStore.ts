@@ -5,9 +5,16 @@
 
 import { create } from 'zustand';
 import { Transaccion, TipoTransaccion } from '../types';
-import { Periodo, Resumen } from '../types/finance';
-import { api, ApiError } from '../services/api';
-import { CATEGORIAS } from '../mocks/data';
+import {
+  Categoria,
+  CrearAhorroInput,
+  CrearGastoInput,
+  CrearIngresoInput,
+  Periodo,
+  Resumen,
+  ResumenComparativa,
+} from '../types/finance';
+import { api } from '../services/api';
 
 export interface Balance {
   total: number;
@@ -16,50 +23,116 @@ export interface Balance {
   ahorros: number;
 }
 
-interface FinanceState {
-  transacciones: Transaccion[];
-  balance: Balance;
-  periodo: Periodo | null;
-  periodos: Periodo[];
-  isLoading: boolean;
-  error: Error | null;
-  comparativa: any | null;
-  resumen: Resumen | null;
-  categoriaFrecuencia: Record<string, number>;
+export type AddGastoData = Omit<CrearGastoInput, 'periodo_id'>;
+export type AddAhorroData = Omit<CrearAhorroInput, 'periodo_id'>;
+export type AddIngresoData = Omit<CrearIngresoInput, 'periodo_id'>;
+export type AddTransaccionData = AddGastoData | AddAhorroData | AddIngresoData;
 
-  // Acciones
-  fetchDatos: (periodoId?: number) => Promise<void>;
-  fetchComparativa: (periodoId: number) => Promise<void>;
-  addTransaccion: (tipo: TipoTransaccion, data: any) => Promise<void>;
-  updateTransaccion: (id: string, updates: { tipo: TipoTransaccion; data: any }) => Promise<void>;
-  deleteTransaccion: (id: string) => Promise<void>;
+export type UpdateTransaccionPayload =
+  | { tipo: 'gasto'; data: AddGastoData }
+  | { tipo: 'ahorro'; data: AddAhorroData }
+  | { tipo: 'ingreso'; data: AddIngresoData };
+
+export const DEFAULT_CATEGORIAS: Categoria[] = [
+  { id: 1, nombre: 'Alimentación', icono: 'cart', color: '#FF6B6B' },
+  { id: 2, nombre: 'Transporte', icono: 'car', color: '#4ECDC4' },
+  { id: 3, nombre: 'Salud', icono: 'heart', color: '#FF8C42' },
+  { id: 4, nombre: 'Entretenimiento', icono: 'game-controller', color: '#A855F7' },
+  { id: 5, nombre: 'Servicios', icono: 'flash', color: '#3B82F6' },
+  { id: 6, nombre: 'Indumentaria', icono: 'shirt', color: '#EC4899' },
+  { id: 7, nombre: 'Educación', icono: 'book', color: '#F59E0B' },
+  { id: 8, nombre: 'Otros', icono: 'ellipsis-horizontal', color: '#6B7280' },
+];
+
+const LEGACY_CATEGORY_ALIASES: Record<string, string> = {
+  comida: 'alimentacion',
+  ocio: 'entretenimiento',
+  hogar: 'servicios',
+  otro: 'otros',
+};
+
+const VIRTUAL_CATEGORY_DISPLAY: Record<string, { nombre: string; icono: string; color: string }> = {
+  trabajo: { nombre: 'Trabajo', icono: 'briefcase', color: '#27500A' },
+  ahorro: { nombre: 'Ahorro', icono: 'wallet', color: '#185FA5' },
+};
+
+export function normalizeCategoryKey(value: string): string {
+  const normalized = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, '-');
+
+  return LEGACY_CATEGORY_ALIASES[normalized] ?? normalized;
 }
 
-export function getCategoriaIdByKey(key: string): number {
-  const mapping: Record<string, number> = {
-    comida: 1,
-    transporte: 2,
-    salud: 3,
-    ocio: 4,
-    hogar: 5,
-    educacion: 7,
-    otro: 8,
-  };
-  return mapping[key] || 8;
+export function isOtrosCategory(keyOrName: string): boolean {
+  return normalizeCategoryKey(keyOrName) === 'otros';
 }
 
-export function getCategoriaKeyById(id: number): string {
-  const mapping: Record<number, string> = {
-    1: 'comida',
-    2: 'transporte',
-    3: 'salud',
-    4: 'ocio',
-    5: 'hogar',
-    6: 'otro',
-    7: 'educacion',
-    8: 'otro',
-  };
-  return mapping[id] || 'otro';
+export function resolveGastoNota(
+  categoriaKey: string,
+  categoriaPersonalizada: string,
+  previousCategoriaKey?: string,
+  previousNota?: string | null,
+): { ok: true; nota: string | null } | { ok: false; error: string } {
+  if (!isOtrosCategory(categoriaKey)) {
+    if (previousCategoriaKey && isOtrosCategory(previousCategoriaKey)) {
+      return { ok: true, nota: null };
+    }
+    return { ok: true, nota: previousNota ?? null };
+  }
+
+  const trimmed = categoriaPersonalizada.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      error: 'Por favor especificá la categoría del movimiento cuando seleccionás "Otros".',
+    };
+  }
+
+  return { ok: true, nota: trimmed };
+}
+
+function getEffectiveCategorias(categorias?: Categoria[]): Categoria[] {
+  return categorias && categorias.length > 0 ? categorias : DEFAULT_CATEGORIAS;
+}
+
+export function getCategoriaIdByKey(key: string, categorias?: Categoria[]): number {
+  const list = getEffectiveCategorias(categorias);
+  const targetKey = normalizeCategoryKey(key);
+  const matched = list.find((cat) => normalizeCategoryKey(cat.nombre) === targetKey);
+  if (matched) {
+    return matched.id;
+  }
+
+  const otros = list.find((cat) => isOtrosCategory(cat.nombre));
+  return otros?.id ?? 8;
+}
+
+export function getCategoriaKeyById(id: number, categorias?: Categoria[]): string {
+  const list = getEffectiveCategorias(categorias);
+  const matched = list.find((cat) => cat.id === id);
+  return matched ? normalizeCategoryKey(matched.nombre) : 'otros';
+}
+
+export function getCategoriaDisplay(
+  key: string,
+  categorias?: Categoria[],
+): { nombre: string; icono: string; color: string } {
+  const normalized = normalizeCategoryKey(key);
+  if (VIRTUAL_CATEGORY_DISPLAY[normalized]) {
+    return VIRTUAL_CATEGORY_DISPLAY[normalized];
+  }
+
+  const list = getEffectiveCategorias(categorias);
+  const matched = list.find((cat) => normalizeCategoryKey(cat.nombre) === normalized);
+  if (matched) {
+    return { nombre: matched.nombre, icono: matched.icono, color: matched.color };
+  }
+
+  return { nombre: 'Otros', icono: 'ellipsis-horizontal', color: '#6B7280' };
 }
 
 export function parseUiId(id: string): { dbId: number; tipo: TipoTransaccion | 'virtual_inicial' } {
@@ -75,8 +148,34 @@ export function parseUiId(id: string): { dbId: number; tipo: TipoTransaccion | '
   return { dbId: 0, tipo: 'gasto' };
 }
 
+interface FinanceState {
+  transacciones: Transaccion[];
+  categorias: Categoria[];
+  balance: Balance;
+  periodo: Periodo | null;
+  periodos: Periodo[];
+  isLoading: boolean;
+  error: Error | null;
+  comparativa: ResumenComparativa | null;
+  resumen: Resumen | null;
+  categoriaFrecuencia: Record<string, number>;
+
+  // Acciones
+  fetchDatos: (periodoId?: number) => Promise<void>;
+  fetchComparativa: (periodoId: number) => Promise<void>;
+  addTransaccion: (tipo: TipoTransaccion, data: AddTransaccionData) => Promise<void>;
+  updateTransaccion: (id: string, updates: UpdateTransaccionPayload) => Promise<void>;
+  deleteTransaccion: (id: string) => Promise<void>;
+}
+
+const formatPeriodStartDate = (periodo: Periodo): string => {
+  const month = String(periodo.mes).padStart(2, '0');
+  return `${periodo.anio}-${month}-01`;
+};
+
 export const useFinanceStore = create<FinanceState>((set, get) => ({
   transacciones: [],
+  categorias: [],
   balance: { total: 0, ingresos: 0, egresos: 0, ahorros: 0 },
   periodo: null,
   periodos: [],
@@ -89,80 +188,43 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   fetchDatos: async (periodoId?: number) => {
     set({ isLoading: true, error: null });
     try {
-      let currentPeriod: Periodo;
-      let resumenData: any = null;
-      let gastosData: any[] = [];
-      let ahorrosData: any[] = [];
-      let ingresosData: any[] = [];
-      let periodosList: Periodo[] = [];
+      const [periodosList, categoriasList] = await Promise.all([
+        api.getPeriodos(),
+        api.getCategorias().catch(() => get().categorias),
+      ]);
 
-      try {
-        periodosList = await api.getPeriodos();
-        if (periodoId && periodoId > 0) {
-          const found = periodosList.find((p) => p.id === periodoId);
-          if (found) {
-            currentPeriod = found;
-          } else {
-            currentPeriod = await api.getPeriodoActual();
-          }
-        } else {
-          currentPeriod = await api.getPeriodoActual();
-        }
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) {
-          const now = new Date();
-          currentPeriod = {
-            id: 0,
-            mes: now.getMonth() + 1,
-            anio: now.getFullYear(),
-            dinero_inicial: 0,
-            tipo_cambio_usd: null,
-          };
-        } else {
-          throw err;
-        }
+      let currentPeriod: Periodo;
+      if (periodoId && periodoId > 0) {
+        const found = periodosList.find((p) => p.id === periodoId);
+        currentPeriod = found ?? (await api.getPeriodoActual());
+      } else {
+        currentPeriod = await api.getPeriodoActual();
       }
 
       const activePeriodId = currentPeriod.id;
 
-      if (activePeriodId === 0) {
-        set({
-          periodo: currentPeriod,
-          periodos: periodosList,
-          transacciones: [],
-          balance: { total: 0, ingresos: 0, egresos: 0, ahorros: 0 },
-          isLoading: false,
-        });
-        return;
-      }
-
       // Fetch summary and data
-      resumenData = await api.getResumen(activePeriodId);
-      let comparativaData: any = null;
+      const resumenData = await api.getResumen(activePeriodId);
+      let comparativaData: ResumenComparativa | null = null;
       try {
         comparativaData = await api.getComparativa(activePeriodId);
       } catch (err) {
         console.warn('Failed to fetch comparativa inside fetchDatos:', err);
       }
 
-      const [gastos, ahorros, ingresos] = await Promise.all([
+      const [gastosData, ahorrosData, ingresosData] = await Promise.all([
         api.getGastos({ periodo_id: activePeriodId }),
         api.getAhorros(),
         api.getIngresos({ periodo_id: activePeriodId }),
       ]);
 
-      gastosData = gastos;
-      ahorrosData = ahorros;
-      ingresosData = ingresos;
-
       const tipoCambio = currentPeriod.tipo_cambio_usd ?? 1;
       const totalAhorradoArs =
-        (resumenData?.total_ahorrado_ars ?? 0) +
-        (resumenData?.total_ahorrado_usd ?? 0) * tipoCambio;
+        (resumenData.total_ahorrado_ars ?? 0) + (resumenData.total_ahorrado_usd ?? 0) * tipoCambio;
 
       const frequency: Record<string, number> = {};
       const transaccionesGastos: Transaccion[] = (gastosData ?? []).map((g) => {
-        const catKey = getCategoriaKeyById(g.categoria_id);
+        const catKey = getCategoriaKeyById(g.categoria_id, categoriasList);
         frequency[catKey] = (frequency[catKey] || 0) + 1;
         return {
           id: `g-${g.id}`,
@@ -171,6 +233,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
           descripcion: g.descripcion,
           monto: g.monto,
           fecha: g.fecha,
+          nota: g.nota ?? null,
         };
       });
 
@@ -183,6 +246,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
           descripcion: a.descripcion,
           monto: a.moneda === 'USD' ? a.monto * tipoCambio : a.monto,
           fecha: a.fecha,
+          nota: a.nota ?? null,
           moneda: a.moneda,
           origen: a.origen,
           montoOriginal: a.monto,
@@ -195,6 +259,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         descripcion: i.descripcion,
         monto: i.monto,
         fecha: i.fecha,
+        nota: i.nota ?? null,
       }));
 
       const transaccionInicial: Transaccion = {
@@ -203,7 +268,9 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         categoria: 'trabajo',
         descripcion: 'Dinero Inicial Período',
         monto: currentPeriod.dinero_inicial,
-        fecha: currentPeriod.created_at ? currentPeriod.created_at.split('T')[0] : '2026-05-01',
+        fecha: currentPeriod.created_at
+          ? currentPeriod.created_at.split('T')[0]
+          : formatPeriodStartDate(currentPeriod),
       };
 
       const todas = [
@@ -216,11 +283,12 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       set({
         periodo: currentPeriod,
         periodos: periodosList,
+        categorias: categoriasList,
         transacciones: todas,
         balance: {
-          total: resumenData?.saldo_disponible ?? 0,
-          ingresos: resumenData?.total_ingresado ?? 0,
-          egresos: resumenData?.total_gastado ?? 0,
+          total: resumenData.saldo_disponible ?? 0,
+          ingresos: resumenData.total_ingresado ?? 0,
+          egresos: resumenData.total_gastado ?? 0,
           ahorros: totalAhorradoArs,
         },
         comparativa: comparativaData,
@@ -246,18 +314,16 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     }
   },
 
-  addTransaccion: async (tipo: TipoTransaccion, data: any) => {
+  addTransaccion: async (tipo: TipoTransaccion, data: AddTransaccionData) => {
     const currentPeriodId = get().periodo?.id;
     if (!currentPeriodId) throw new Error('No hay un período activo configurado.');
 
-    const payload = { ...data, periodo_id: currentPeriodId };
-
     if (tipo === 'gasto') {
-      await api.crearGasto(payload);
+      await api.crearGasto({ ...(data as AddGastoData), periodo_id: currentPeriodId });
     } else if (tipo === 'ahorro') {
-      await api.crearAhorro(payload);
+      await api.crearAhorro({ ...(data as AddAhorroData), periodo_id: currentPeriodId });
     } else if (tipo === 'ingreso') {
-      await api.crearIngreso(payload);
+      await api.crearIngreso({ ...(data as AddIngresoData), periodo_id: currentPeriodId });
     }
 
     // Reload from API to maintain synchronization
@@ -286,20 +352,36 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     }
   },
 
-  updateTransaccion: async (id: string, updates: { tipo: TipoTransaccion; data: any }) => {
+  updateTransaccion: async (id: string, updates: UpdateTransaccionPayload) => {
     const { dbId, tipo: oldTipo } = parseUiId(id);
+    const currentPeriodId = get().periodo?.id;
 
     if (oldTipo === 'virtual_inicial') {
-      const currentPeriodId = get().periodo?.id;
       if (currentPeriodId) {
         await api.actualizarPeriodo(currentPeriodId, {
           dinero_inicial: updates.data.monto,
         });
       }
-    } else {
-      const currentPeriodId = get().periodo?.id;
-      if (oldTipo !== updates.tipo) {
-        // Delete old transaction
+    } else if (oldTipo !== updates.tipo) {
+      if (!currentPeriodId) {
+        throw new Error('No hay un período activo configurado.');
+      }
+
+      // Create new record FIRST to prevent data loss if POST fails
+      let createdId: number;
+      if (updates.tipo === 'gasto') {
+        const created = await api.crearGasto({ ...updates.data, periodo_id: currentPeriodId });
+        createdId = created.id;
+      } else if (updates.tipo === 'ahorro') {
+        const created = await api.crearAhorro({ ...updates.data, periodo_id: currentPeriodId });
+        createdId = created.id;
+      } else {
+        const created = await api.crearIngreso({ ...updates.data, periodo_id: currentPeriodId });
+        createdId = created.id;
+      }
+
+      // Delete old record; roll back newly created record on failure
+      try {
         if (oldTipo === 'gasto') {
           await api.eliminarGasto(dbId);
         } else if (oldTipo === 'ahorro') {
@@ -307,34 +389,32 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         } else if (oldTipo === 'ingreso') {
           await api.eliminarIngreso(dbId);
         }
-
-        // Create new transaction in target type
-        const payload = {
-          ...updates.data,
-          periodo_id: currentPeriodId,
-        };
-
-        if (updates.tipo === 'gasto') {
-          await api.crearGasto(payload);
-        } else if (updates.tipo === 'ahorro') {
-          await api.crearAhorro(payload);
-        } else if (updates.tipo === 'ingreso') {
-          await api.crearIngreso(payload);
+      } catch (deleteErr) {
+        try {
+          if (updates.tipo === 'gasto') {
+            await api.eliminarGasto(createdId);
+          } else if (updates.tipo === 'ahorro') {
+            await api.eliminarAhorro(createdId);
+          } else {
+            await api.eliminarIngreso(createdId);
+          }
+        } catch {
+          // Best-effort rollback; surface the original deletion error
         }
-      } else {
-        // Normal PATCH update
-        if (oldTipo === 'gasto') {
-          await api.actualizarGasto(dbId, updates.data);
-        } else if (oldTipo === 'ahorro') {
-          await api.actualizarAhorro(dbId, updates.data);
-        } else if (oldTipo === 'ingreso') {
-          await api.actualizarIngreso(dbId, updates.data);
-        }
+        throw deleteErr;
+      }
+    } else {
+      // Normal PATCH update
+      if (updates.tipo === 'gasto') {
+        await api.actualizarGasto(dbId, updates.data);
+      } else if (updates.tipo === 'ahorro') {
+        await api.actualizarAhorro(dbId, updates.data);
+      } else if (updates.tipo === 'ingreso') {
+        await api.actualizarIngreso(dbId, updates.data);
       }
     }
 
     // Reload from API to maintain synchronization
-    const currentPeriodId = get().periodo?.id;
     if (currentPeriodId) {
       await get().fetchDatos(currentPeriodId);
     }
@@ -359,7 +439,7 @@ export const selectGastosPorCategoria = (state: FinanceState) => {
   });
 
   return Object.keys(mapa).map((key) => ({
-    x: CATEGORIAS.find((c) => c.id === key)?.nombre || key,
+    x: getCategoriaDisplay(key, state.categorias).nombre,
     y: mapa[key],
   }));
 };
@@ -367,7 +447,7 @@ export const selectGastosPorCategoria = (state: FinanceState) => {
 export const selectMostFrequentCategory = (state: FinanceState): string => {
   const freq = state.categoriaFrecuencia || {};
   let maxCount = -1;
-  let mostFrequent = 'comida'; // default
+  let mostFrequent = getCategoriaKeyById(1, state.categorias);
   Object.entries(freq).forEach(([cat, count]) => {
     if (count > maxCount) {
       maxCount = count;

@@ -2,6 +2,7 @@ import type {
   Ahorro,
   ApiErrorResponse,
   ApiSuccessResponse,
+  Categoria,
   CrearAhorroInput,
   CrearGastoInput,
   CrearPeriodoInput,
@@ -10,6 +11,7 @@ import type {
   GetGastosFiltros,
   Periodo,
   Resumen,
+  ResumenComparativa,
   GastoPorCategoria,
   PresupuestoEstado,
   Ingreso,
@@ -19,6 +21,8 @@ import type {
 const HANDLED_ERROR_STATUSES = new Set([400, 404, 409, 422, 500]);
 
 type RequestMode = 'standard' | 'direct';
+
+type CategoriaApi = Partial<Categoria>;
 
 type PeriodoApi = Omit<Periodo, 'dinero_inicial' | 'created_at' | 'updated_at'> & {
   dinero_inicial: number;
@@ -126,7 +130,7 @@ const toFriendlyError = (error: unknown): Error => {
     error instanceof ReferenceError ||
     error instanceof SyntaxError
   ) {
-    return new ParsingError(`Error de ejecución en el cliente: ${(error as Error).message}`, error);
+    return new ParsingError(`Error de ejecución en el cliente: ${error.message}`, error);
   }
 
   if (error instanceof Error) {
@@ -136,7 +140,15 @@ const toFriendlyError = (error: unknown): Error => {
   return new ApiError('Error inesperado al consumir la API.');
 };
 
-const buildQueryString = (query?: GetGastosFiltros): string => {
+const getDefaultHeaders = (baseUrl: string): Record<string, string> => {
+  const headers: Record<string, string> = {};
+  if (typeof __DEV__ !== 'undefined' && __DEV__ && /\bngrok\b/i.test(baseUrl)) {
+    headers['ngrok-skip-browser-warning'] = 'true';
+  }
+  return headers;
+};
+
+const buildQueryString = (query?: GetGastosFiltros | GetIngresosFiltros): string => {
   const params = new URLSearchParams();
 
   Object.entries(query ?? {}).forEach(([key, value]) => {
@@ -175,7 +187,7 @@ const request = async <T>(
       ...options,
       headers: {
         'Content-Type': 'application/json',
-        'ngrok-skip-browser-warning': 'true',
+        ...getDefaultHeaders(baseUrl),
         ...(options.headers ?? {}),
       },
     });
@@ -208,15 +220,16 @@ const request = async <T>(
   return payload.data;
 };
 
+const normalizeCategoria = (categoria: CategoriaApi | null | undefined): Categoria => ({
+  id: categoria?.id ?? 0,
+  nombre: categoria?.nombre ?? '',
+  icono: categoria?.icono ?? 'ellipsis-horizontal',
+  color: categoria?.color ?? '#6B7280',
+});
+
 const normalizePeriodo = (periodo: PeriodoApi | null | undefined): Periodo => {
-  if (!periodo) {
-    return {
-      id: 0,
-      mes: new Date().getMonth() + 1,
-      anio: new Date().getFullYear(),
-      dinero_inicial: 0,
-      tipo_cambio_usd: null,
-    };
+  if (!periodo || typeof periodo.id !== 'number' || periodo.id <= 0) {
+    throw new ParsingError('La respuesta no contiene un período válido.');
   }
   const { creado_en, ...rest } = periodo;
   return {
@@ -297,6 +310,15 @@ const normalizeResumen = (resumen: ResumenApi | null | undefined): Resumen => ({
 });
 
 export const api = {
+  async getCategorias(): Promise<Categoria[]> {
+    try {
+      const categorias = await request<CategoriaApi[]>('/categorias', { method: 'GET' });
+      return (categorias ?? []).map(normalizeCategoria).filter((cat) => cat.id > 0);
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
   async getPeriodoActual(): Promise<Periodo> {
     try {
       const periodo = await request<PeriodoApi>('/periodos/actual', { method: 'GET' });
@@ -326,7 +348,7 @@ export const api = {
 
   async actualizarPeriodo(id: number, data: ActualizarPeriodoInput): Promise<Periodo> {
     try {
-      const payload: any = {};
+      const payload: ActualizarPeriodoInput = {};
       if (data.dinero_inicial !== undefined) {
         payload.dinero_inicial = data.dinero_inicial;
       }
@@ -413,9 +435,13 @@ export const api = {
     }
   },
 
-  async getComparativa(periodoId: number): Promise<any> {
+  async getComparativa(periodoId: number): Promise<ResumenComparativa> {
     try {
-      return await request<any>(`/resumen/${periodoId}/comparativa`, { method: 'GET' }, 'direct');
+      return await request<ResumenComparativa>(
+        `/resumen/${periodoId}/comparativa`,
+        { method: 'GET' },
+        'direct',
+      );
     } catch (error) {
       throw toFriendlyError(error);
     }
@@ -423,7 +449,7 @@ export const api = {
 
   async getIngresos(filtros: GetIngresosFiltros = {}): Promise<Ingreso[]> {
     try {
-      const queryString = buildQueryString(filtros as any);
+      const queryString = buildQueryString(filtros);
       const ingresos = await request<IngresoApi[]>(`/ingresos${queryString}`, { method: 'GET' });
       return (ingresos ?? []).map(normalizeIngreso);
     } catch (error) {
@@ -523,17 +549,20 @@ export const api = {
       const baseUrl = getApiBaseUrl();
       const response = await fetch(`${baseUrl}/transacciones/exportar?periodo_id=${periodoId}`, {
         method: 'GET',
-        headers: {
-          'ngrok-skip-browser-warning': 'true',
-        },
+        headers: getDefaultHeaders(baseUrl),
       });
 
       if (!response.ok) {
         let errMsg = `Error HTTP ${response.status}`;
         try {
-          const jsonBody = (await response.json()) as any;
-          if (jsonBody && typeof jsonBody.error === 'string') {
-            errMsg = jsonBody.error;
+          const jsonBody: unknown = await response.json();
+          if (
+            jsonBody &&
+            typeof jsonBody === 'object' &&
+            'error' in jsonBody &&
+            typeof (jsonBody as { error?: unknown }).error === 'string'
+          ) {
+            errMsg = (jsonBody as { error: string }).error;
           }
         } catch {}
         throw new ApiError(errMsg, response.status);

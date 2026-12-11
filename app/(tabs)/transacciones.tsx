@@ -20,8 +20,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import TransaccionItem from '../../src/components/ui/TransaccionItem';
 import CategoriaChip from '../../src/components/ui/CategoriaChip';
-import { CATEGORIAS } from '../../src/mocks/data';
-import { useFinanceStore } from '../../src/store/useFinanceStore';
+import {
+  DEFAULT_CATEGORIAS,
+  normalizeCategoryKey,
+  useFinanceStore,
+} from '../../src/store/useFinanceStore';
 import { TipoTransaccion } from '../../src/types';
 import { Periodo } from '../../src/types/finance';
 
@@ -35,6 +38,7 @@ export default function TransaccionesScreen() {
   const fetchDatos = useFinanceStore((state) => state.fetchDatos);
   const periodo = useFinanceStore((state) => state.periodo);
   const periodos = useFinanceStore((state) => state.periodos) ?? [];
+  const storeCategorias = useFinanceStore((state) => state.categorias);
 
   // Tab activa: 'gasto' | 'ingreso' | 'ahorro'
   const [activeTab, setActiveTab] = useState<TipoTransaccion>(
@@ -294,14 +298,17 @@ export default function TransaccionesScreen() {
               activo={categoriaSeleccionada === null}
               onPress={() => setCategoriaSeleccionada(null)}
             />
-            {CATEGORIAS.filter((cat) => cat.id !== 'ahorro' && cat.id !== 'trabajo').map((cat) => (
-              <CategoriaChip
-                key={cat.id}
-                label={cat.nombre}
-                activo={categoriaSeleccionada === cat.id}
-                onPress={() => setCategoriaSeleccionada(cat.id)}
-              />
-            ))}
+            {(storeCategorias.length > 0 ? storeCategorias : DEFAULT_CATEGORIAS).map((cat) => {
+              const catKey = normalizeCategoryKey(cat.nombre);
+              return (
+                <CategoriaChip
+                  key={cat.id}
+                  label={cat.nombre}
+                  activo={categoriaSeleccionada === catKey}
+                  onPress={() => setCategoriaSeleccionada(catKey)}
+                />
+              );
+            })}
           </ScrollView>
         </View>
       )}
