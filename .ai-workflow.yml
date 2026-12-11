@@ -1,0 +1,9 @@
+workflow_version: 3.3.0
+entry_mode: in-progress
+profile: minimal
+packs:
+- core
+- lang-ts
+- mobile
+task_runner: make
+ci_provider: github-actions
