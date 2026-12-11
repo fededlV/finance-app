@@ -1,12 +1,17 @@
 {
   "name": "finance-app",
   "version": "1.0.0",
+  "private": true,
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "lint": "oxlint",
+    "fmt": "oxfmt --write",
+    "fmt:check": "oxfmt --check",
+    "typecheck": "tsc --noEmit",
     "tsc": "tsc"
   },
   "dependencies": {
@@ -39,7 +44,8 @@
   "devDependencies": {
     "@types/react": "~19.1.0",
     "babel-preset-expo": "~54.0.10",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "typescript": "~5.9.2"
-  },
-  "private": true
+  }
 }
