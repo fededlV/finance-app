@@ -10,8 +10,12 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import { PolarChart, Pie, CartesianChart, Bar } from 'victory-native';
-import { useFinanceStore, getCategoriaKeyById } from '../../src/store/useFinanceStore';
-import { getDatosMesAnterior, CATEGORIAS } from '../../src/mocks/data';
+import {
+  getCategoriaDisplay,
+  getCategoriaKeyById,
+  useFinanceStore,
+} from '../../src/store/useFinanceStore';
+import { getDatosMesAnterior } from '../../src/mocks/data';
 import ComparacionMensualCard from '../../src/components/features/ComparacionMensualCard';
 import { api } from '../../src/services/api';
 import { formatMoney } from '../../src/utils/currency';
@@ -22,6 +26,7 @@ export default function ResumenScreen() {
   const periodos = useFinanceStore((state) => state.periodos);
   const fetchDatos = useFinanceStore((state) => state.fetchDatos);
   const comparativa = useFinanceStore((state) => state.comparativa);
+  const categorias = useFinanceStore((state) => state.categorias);
   const resumen = useFinanceStore((state) => state.resumen);
   const periodo = useFinanceStore((state) => state.periodo);
   const mesAnterior = getDatosMesAnterior() ?? { gastos: 0, ahorros: 0 };
@@ -389,10 +394,10 @@ export default function ResumenScreen() {
           {resumen?.presupuestos_estado && resumen.presupuestos_estado.length > 0 ? (
             <View className="space-y-3">
               {resumen.presupuestos_estado.map((item, idx) => {
-                const catKey = getCategoriaKeyById(item.categoria_id);
-                const catObj = CATEGORIAS.find((c) => c.id === catKey);
-                const nombre = catObj ? catObj.nombre : 'Otro';
-                const icon = catObj ? catObj.icon : 'add-circle';
+                const catKey = getCategoriaKeyById(item.categoria_id, categorias);
+                const catObj = getCategoriaDisplay(catKey, categorias);
+                const nombre = catObj.nombre;
+                const icon = catObj.icono;
 
                 const isCritical = item.porcentaje_usado >= 80;
 
@@ -405,7 +410,11 @@ export default function ResumenScreen() {
                       <View className="flex-row items-center">
                         <View className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 justify-center items-center mr-2">
                           <Ionicons
-                            name={icon as any}
+                            name={
+                              icon in Ionicons.glyphMap
+                                ? (icon as keyof typeof Ionicons.glyphMap)
+                                : 'ellipsis-horizontal'
+                            }
                             size={16}
                             color={isCritical ? '#EF4444' : '#2D6A4F'}
                           />

@@ -19,23 +19,36 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  useFinanceStore,
+  DEFAULT_CATEGORIAS,
   getCategoriaIdByKey,
+  isOtrosCategory,
+  normalizeCategoryKey,
+  resolveGastoNota,
   selectMostFrequentCategory,
+  useFinanceStore,
 } from '../src/store/useFinanceStore';
 import { TipoTransaccion } from '../src/types';
 import { maskArgentineInput, parseArgentineToCents } from '../src/utils/currency';
 
+const resolveIoniconName = (name: string): keyof typeof Ionicons.glyphMap => {
+  return name in Ionicons.glyphMap
+    ? (name as keyof typeof Ionicons.glyphMap)
+    : 'ellipsis-horizontal';
+};
+
 export default function AgregarTransaccionScreen() {
   const router = useRouter();
   const addTransaccion = useFinanceStore((state) => state.addTransaccion);
+  const storeCategorias = useFinanceStore((state) => state.categorias);
   const mostFrequentCategory = useFinanceStore(selectMostFrequentCategory);
+  const categoriasList = storeCategorias.length > 0 ? storeCategorias : DEFAULT_CATEGORIAS;
 
   // Estado del formulario
   const [monto, setMonto] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [tipo, setTipo] = useState<TipoTransaccion>('gasto');
-  const [categoria, setCategoria] = useState(mostFrequentCategory || 'comida');
+  const [categoria, setCategoria] = useState(mostFrequentCategory || 'alimentacion');
+  const [categoriaPersonalizada, setCategoriaPersonalizada] = useState('');
   const [moneda, setMoneda] = useState<'ARS' | 'USD'>('ARS');
   const [origen, setOrigen] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,9 +58,9 @@ export default function AgregarTransaccionScreen() {
     if (nextTipo === 'ahorro') {
       setCategoria('ahorro');
     } else if (nextTipo === 'ingreso') {
-      setCategoria('otro');
+      setCategoria('otros');
     } else {
-      setCategoria(mostFrequentCategory || 'comida');
+      setCategoria(mostFrequentCategory || 'alimentacion');
     }
   };
 
@@ -58,25 +71,46 @@ export default function AgregarTransaccionScreen() {
       return;
     }
 
+    const baseDescripcion = descripcion || tipo.charAt(0).toUpperCase() + tipo.slice(1);
+    const fechaHoy = new Date().toISOString().split('T')[0];
+
+    let gastoNota: string | null = null;
+    if (tipo === 'gasto') {
+      const notaResult = resolveGastoNota(categoria, categoriaPersonalizada);
+      if (!notaResult.ok) {
+        Alert.alert('Categoría requerida', notaResult.error);
+        return;
+      }
+      gastoNota = notaResult.nota;
+    }
+
     setIsSubmitting(true);
 
     try {
-      let dataPayload: any = {
-        descripcion: descripcion || tipo.charAt(0).toUpperCase() + tipo.slice(1),
-        monto: rawCents,
-        fecha: new Date().toISOString().split('T')[0],
-      };
-
       if (tipo === 'gasto') {
-        dataPayload.categoria_id = getCategoriaIdByKey(categoria);
+        await addTransaccion('gasto', {
+          categoria_id: getCategoriaIdByKey(categoria, categoriasList),
+          descripcion: baseDescripcion,
+          monto: rawCents,
+          fecha: fechaHoy,
+          nota: gastoNota,
+        });
       } else if (tipo === 'ahorro') {
-        dataPayload.moneda = moneda;
-        if (origen.trim()) {
-          dataPayload.origen = origen.trim();
-        }
+        await addTransaccion('ahorro', {
+          descripcion: baseDescripcion,
+          monto: rawCents,
+          fecha: fechaHoy,
+          moneda,
+          ...(origen.trim() ? { origen: origen.trim() } : {}),
+        });
+      } else {
+        await addTransaccion('ingreso', {
+          descripcion: baseDescripcion,
+          monto: rawCents,
+          fecha: fechaHoy,
+        });
       }
 
-      await addTransaccion(tipo, dataPayload);
       setIsSubmitting(false);
       router.back();
     } catch (err) {
@@ -167,19 +201,13 @@ export default function AgregarTransaccionScreen() {
               <View className="mt-4">
                 <Text className="text-zinc-500 text-sm mb-3 ml-1">Categoría</Text>
                 <View className="flex-row flex-wrap justify-between">
-                  {[
-                    { key: 'comida', label: 'Comida', icon: 'fast-food' },
-                    { key: 'transporte', label: 'Transporte', icon: 'bus' },
-                    { key: 'ocio', label: 'Entretenimiento', icon: 'game-controller' },
-                    { key: 'salud', label: 'Salud', icon: 'medical' },
-                    { key: 'hogar', label: 'Servicios', icon: 'home' },
-                    { key: 'otro', label: 'Otros', icon: 'add-circle' },
-                  ].map((cat) => {
-                    const isSelected = categoria === cat.key;
+                  {categoriasList.map((cat) => {
+                    const catKey = normalizeCategoryKey(cat.nombre);
+                    const isSelected = normalizeCategoryKey(categoria) === catKey;
                     return (
                       <Pressable
-                        key={cat.key}
-                        onPress={() => setCategoria(cat.key)}
+                        key={cat.id}
+                        onPress={() => setCategoria(catKey)}
                         className={`w-[48%] flex-row items-center p-3.5 rounded-2xl mb-3 border ${
                           isSelected
                             ? 'bg-[#2D6A4F]/20 border-[#2D6A4F]'
@@ -187,7 +215,7 @@ export default function AgregarTransaccionScreen() {
                         }`}
                       >
                         <Ionicons
-                          name={cat.icon as any}
+                          name={resolveIoniconName(cat.icono)}
                           size={20}
                           color={isSelected ? '#2D6A4F' : '#a1a1aa'}
                         />
@@ -196,12 +224,25 @@ export default function AgregarTransaccionScreen() {
                             isSelected ? 'text-white' : 'text-zinc-400'
                           }`}
                         >
-                          {cat.label}
+                          {cat.nombre}
                         </Text>
                       </Pressable>
                     );
                   })}
                 </View>
+
+                {isOtrosCategory(categoria) && (
+                  <View className="mt-2">
+                    <Text className="text-zinc-500 text-sm mb-2 ml-1">Especificar categoría *</Text>
+                    <TextInput
+                      className="bg-zinc-900 text-white p-4 rounded-2xl text-lg border border-zinc-800 focus:border-[#2D6A4F]"
+                      placeholder="Ej. Mascotas, Regalos, Viajes..."
+                      placeholderTextColor="#52525b"
+                      value={categoriaPersonalizada}
+                      onChangeText={setCategoriaPersonalizada}
+                    />
+                  </View>
+                )}
               </View>
             )}
 
