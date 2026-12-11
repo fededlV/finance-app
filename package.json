@@ -11,6 +11,8 @@
     "lint": "oxlint",
     "fmt": "oxfmt --write",
     "fmt:check": "oxfmt --check",
+    "test": "jest",
+    "test:diff": "jest --ci --onlyChanged --passWithNoTests",
     "typecheck": "tsc --noEmit",
     "tsc": "tsc"
   },
@@ -42,8 +44,12 @@
     "zustand": "^5.0.13"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.1.0",
     "babel-preset-expo": "~54.0.10",
+    "jest": "^29.7.0",
+    "jest-expo": "~54.0.18",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "typescript": "~5.9.2"

@@ -23,10 +23,10 @@ fmt-fix:
 	npm run fmt
 
 test:
-	@echo "TODO: configure 'test' (pending spec: characterization-tests with Jest + RNTL)" >&2; exit 1
+	npx --no-install jest --ci
 
 test-diff:
-	@echo "TODO: configure 'test-diff' (depends on 'test')" >&2; exit 1
+	npm run test:diff
 
 build:
 	@echo "TODO: configure 'build' in Makefile" >&2; exit 1

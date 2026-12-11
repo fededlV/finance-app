@@ -11,8 +11,8 @@ Unified 10-verb Command Contract (`just` primary, `make` fallback — local, hoo
 | `setup` | Install deps / bootstrap local dev env | `make setup` | Wired (`npm ci`) |
 | `lint` | Static analysis & style checks | `make lint` | Wired (`oxlint` + `tsc --noEmit`) |
 | `fmt` | Format check (`fmt-fix` to auto-format) | `make fmt` | Wired (`oxfmt --check`; `make fmt-fix` runs `oxfmt --write`) |
-| `test` | Full automated test suite | `make test` | **TODO** — pending `characterization-tests` |
-| `test-diff` | Fast targeted tests + diff coverage/mutation | `make test-diff` | **TODO** — depends on `test` |
+| `test` | Full automated test suite | `make test` | Wired (`jest --ci` with `jest-expo` + RNTL) |
+| `test-diff` | Fast targeted tests + diff coverage/mutation | `make test-diff` | Wired (`jest --ci --onlyChanged --passWithNoTests`) |
 | `build` | Compile / bundle / build artifacts | `make build` | **TODO** — pending EAS/bundle wiring |
 | `scan` | Local DevSecOps checks (secrets, SAST, SCA) | `make scan` | Wired (SCA `npm audit`, prod deps; currently has advisories) |
 | `e2e` | End-to-end / browser / integration suite | `make e2e` | **TODO** — no E2E runner wired |
