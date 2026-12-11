@@ -12,6 +12,7 @@ export interface Transaccion {
   descripcion: string;
   monto: number;
   fecha: string; // Formato ISO 8601 (YYYY-MM-DD)
+  nota?: string | null;
   moneda?: 'ARS' | 'USD';
   origen?: string | null;
   montoOriginal?: number;
