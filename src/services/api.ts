@@ -25,7 +25,15 @@ import type {
   CrearIngresoInput,
   GetIngresosFiltros,
 } from '../types/finance';
-import { getAccessToken } from './tokenStorage';
+import {
+  bumpAuthEpoch,
+  clearTokens,
+  getAccessToken,
+  getAuthEpoch,
+  getRefreshToken,
+  setAccessToken,
+  setRefreshToken,
+} from './tokenStorage';
 
 const HANDLED_ERROR_STATUSES = new Set([400, 401, 403, 404, 409, 422, 429, 500]);
 const PUBLIC_AUTH_PATHS = new Set([
@@ -34,6 +42,23 @@ const PUBLIC_AUTH_PATHS = new Set([
   '/auth/refresh',
   '/auth/logout',
 ]);
+const REFRESH_CLEAR_STATUSES = new Set([400, 401, 403]);
+
+type UnauthorizedHandler = () => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+let refreshInFlight: Promise<AuthTokensResponse> | null = null;
+
+export const setUnauthorizedHandler = (handler: UnauthorizedHandler | null): void => {
+  unauthorizedHandler = handler;
+};
+
+const notifySessionExpired = async (): Promise<never> => {
+  bumpAuthEpoch();
+  await clearTokens();
+  unauthorizedHandler?.();
+  throw new ApiError('Sesión expirada. Iniciá sesión nuevamente.', 401);
+};
 
 type RequestMode = 'standard' | 'direct';
 
@@ -176,18 +201,21 @@ const buildHeaders = (
   return headers;
 };
 
-const authorizedFetch = async (
-  path: string,
-  options: RequestInit,
-  includeJsonContentType = true,
-): Promise<Response> => {
-  const baseUrl = getApiBaseUrl();
-  const isPublicAuth = PUBLIC_AUTH_PATHS.has(path.split('?')[0]);
+const executeRefresh = async (): Promise<AuthTokensResponse> => {
+  const epochBefore = getAuthEpoch();
+  const storedRefresh = await getRefreshToken();
 
+  if (!storedRefresh) {
+    return notifySessionExpired();
+  }
+
+  const baseUrl = getApiBaseUrl();
+  let response: Response;
   try {
-    return await fetch(`${baseUrl}${path}`, {
-      ...options,
-      headers: buildHeaders(options.headers, includeJsonContentType, !isPublicAuth),
+    response = await fetch(`${baseUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: storedRefresh }),
     });
   } catch (err) {
     throw new NetworkError(
@@ -195,6 +223,109 @@ const authorizedFetch = async (
       err,
     );
   }
+
+  const jsonBody = await parseJsonBody(response);
+
+  if (!response.ok) {
+    if (REFRESH_CLEAR_STATUSES.has(response.status)) {
+      return notifySessionExpired();
+    }
+    const payload = (jsonBody ?? {}) as ApiErrorResponse;
+    const message =
+      typeof payload.error === 'string' ? payload.error : `Error HTTP ${response.status}`;
+    throw new ApiError(message, response.status);
+  }
+
+  const payload = (jsonBody ?? {}) as ApiSuccessResponse<AuthTokensResponse>;
+  if (
+    !payload ||
+    !('data' in payload) ||
+    !payload.data?.access_token ||
+    !payload.data?.refresh_token
+  ) {
+    throw new ParsingError('La respuesta de refresco no incluye los tokens esperados.');
+  }
+
+  // B3: Discard rotated tokens if logout or account switch occurred while refresh was in flight
+  if (getAuthEpoch() !== epochBefore) {
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
+  await setRefreshToken(payload.data.refresh_token);
+  setAccessToken(payload.data.access_token);
+  return payload.data;
+};
+
+export const refreshAccessTokenSingleFlight = async (): Promise<AuthTokensResponse> => {
+  if (!refreshInFlight) {
+    refreshInFlight = executeRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+};
+
+const rawFetch = async (
+  path: string,
+  options: RequestInit,
+  includeJsonContentType: boolean,
+  includeAuth: boolean,
+): Promise<Response> => {
+  const baseUrl = getApiBaseUrl();
+  try {
+    return await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers: buildHeaders(options.headers, includeJsonContentType, includeAuth),
+    });
+  } catch (err) {
+    throw new NetworkError(
+      'No se pudo conectar con el servidor. Verifica tu conexión de red.',
+      err,
+    );
+  }
+};
+
+const authorizedFetch = async (
+  path: string,
+  options: RequestInit,
+  includeJsonContentType = true,
+  retried = false,
+): Promise<Response> => {
+  const isPublicAuth = PUBLIC_AUTH_PATHS.has(path.split('?')[0]);
+  const usedAccessToken = getAccessToken();
+  const epochAtStart = getAuthEpoch();
+
+  const response = await rawFetch(path, options, includeJsonContentType, !isPublicAuth);
+
+  if (response.status !== 401 || isPublicAuth) {
+    return response;
+  }
+
+  if (retried) {
+    if (getAuthEpoch() === epochAtStart) {
+      return notifySessionExpired();
+    }
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
+  // I1: If another request already refreshed the access token while this call was in flight,
+  // retry directly with the new token without triggering a second /auth/refresh.
+  const currentAccessToken = getAccessToken();
+  if (
+    getAuthEpoch() === epochAtStart &&
+    currentAccessToken &&
+    currentAccessToken !== usedAccessToken
+  ) {
+    return authorizedFetch(path, options, includeJsonContentType, true);
+  }
+
+  await refreshAccessTokenSingleFlight();
+
+  if (getAuthEpoch() !== epochAtStart) {
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
+  return authorizedFetch(path, options, includeJsonContentType, true);
 };
 
 const buildQueryString = (query?: GetGastosFiltros | GetIngresosFiltros): string => {
