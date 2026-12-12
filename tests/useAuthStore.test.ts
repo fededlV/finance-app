@@ -185,8 +185,29 @@ describe('useAuthStore lifecycle & useFinanceStore isolation (S4)', () => {
     expect(getFinanceDataSnapshot()).toEqual(INITIAL_FINANCE_STATE);
   });
 
-  it('discards in-flight fetchDatos (try & catch), fetchComparativa, and chained mutation fetchDatos after logout (B3, I-1)', async () => {
-    // 1. fetchDatos catch path discarded after logout
+  it('discards in-flight fetchDatos (try & catch), aborts follow-up calls, and skips chained mutation fetchDatos after logout (B3, I-1, M1)', async () => {
+    // 1a. fetchDatos success path aborts before firing follow-up getPeriodoActual after logout (M1)
+    let resolvePeriodos!: (val: unknown) => void;
+    const getPeriodosSpy1 = jest.spyOn(api, 'getPeriodos').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePeriodos = resolve as (val: unknown) => void;
+        }) as ReturnType<typeof api.getPeriodos>,
+    );
+    const getCategoriasSpy1 = jest.spyOn(api, 'getCategorias').mockResolvedValueOnce([]);
+    const getPeriodoActualSpy = jest.spyOn(api, 'getPeriodoActual');
+
+    const pendingSuccessFetch = useFinanceStore.getState().fetchDatos();
+    await useAuthStore.getState().logout();
+    resolvePeriodos([]);
+    await pendingSuccessFetch;
+    expect(getPeriodoActualSpy).not.toHaveBeenCalled();
+    expect(getFinanceDataSnapshot()).toEqual(INITIAL_FINANCE_STATE);
+    getPeriodosSpy1.mockRestore();
+    getCategoriasSpy1.mockRestore();
+    getPeriodoActualSpy.mockRestore();
+
+    // 1b. fetchDatos catch path discarded after logout
     let rejectPeriodos!: (err: Error) => void;
     const getPeriodosSpy = jest.spyOn(api, 'getPeriodos').mockImplementationOnce(
       () =>

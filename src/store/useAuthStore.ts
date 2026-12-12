@@ -9,6 +9,7 @@ import {
 import {
   bumpAuthEpoch,
   clearTokens,
+  getAccessToken,
   getAuthEpoch,
   getRefreshToken,
   setAccessToken,
@@ -161,15 +162,19 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logoutAll: async () => {
-    try {
-      await api.logoutAll();
-    } catch {
-      // Best-effort remote revoke-all
-    }
+    const previousAccessToken = getAccessToken();
     bumpAuthEpoch();
     await clearTokens();
     useFinanceStore.getState().reset();
     set({ status: 'unauthenticated', user: null, error: null, submitting: false });
+
+    if (previousAccessToken) {
+      try {
+        await api.logoutAll(previousAccessToken);
+      } catch {
+        // Best-effort remote revoke-all
+      }
+    }
   },
 }));
 

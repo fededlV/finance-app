@@ -66,6 +66,13 @@ describe('API single-flight 401 refresh & authEpoch guard (S3)', () => {
           text: async () => JSON.stringify({ error: 'No autorizado.' }),
         };
       }
+      if (headers.Authorization !== 'Bearer fresh-jwt') {
+        return {
+          ok: false,
+          status: 401,
+          text: async () => JSON.stringify({ error: 'Missing fresh Bearer token' }),
+        };
+      }
       return {
         ok: true,
         status: 200,
@@ -135,6 +142,26 @@ describe('API single-flight 401 refresh & authEpoch guard (S3)', () => {
     await expect(refreshAccessTokenSingleFlight()).rejects.toMatchObject({ status: 401 });
     expect(getAccessToken()).toBeNull();
     await expect(getRefreshToken()).resolves.toBeNull();
+
+    // M3: If user A's refresh fails with 401 AFTER user B logged in, user B's tokens are NOT wiped
+    const onUnauthorized = jest.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    await setRefreshToken('rt-user-a');
+    (global.fetch as jest.Mock).mockImplementationOnce(async () => {
+      bumpAuthEpoch();
+      await setRefreshToken('rt-user-b');
+      setAccessToken('jwt-user-b');
+      return {
+        ok: false,
+        status: 401,
+        text: async () => JSON.stringify({ error: 'Revoked A' }),
+      };
+    });
+
+    await expect(refreshAccessTokenSingleFlight()).rejects.toMatchObject({ status: 401 });
+    expect(getAccessToken()).toBe('jwt-user-b');
+    await expect(getRefreshToken()).resolves.toBe('rt-user-b');
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
   it('clears tokens and fires onUnauthorized on 400/401/403 refresh failure, preserves token on 429/5xx/NetworkError, and prevents retry loop (I1)', async () => {
@@ -158,7 +185,33 @@ describe('API single-flight 401 refresh & authEpoch guard (S3)', () => {
     await expect(getRefreshToken()).resolves.toBe('rt-keep');
     expect(onUnauthorized).not.toHaveBeenCalled();
 
+    // 500 from /auth/refresh -> preserves refresh token, does NOT call onUnauthorized
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      text: async () => JSON.stringify({ error: 'Server error' }),
+    });
+    await expect(refreshAccessTokenSingleFlight()).rejects.toMatchObject({ status: 500 });
+    await expect(getRefreshToken()).resolves.toBe('rt-keep');
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    // 400 and 403 from /auth/refresh -> clear tokens and fire onUnauthorized
+    for (const status of [400, 403]) {
+      onUnauthorized.mockClear();
+      await setRefreshToken('rt-clear-me');
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status,
+        text: async () => JSON.stringify({ error: `HTTP ${status}` }),
+      });
+      await expect(refreshAccessTokenSingleFlight()).rejects.toBeInstanceOf(ApiError);
+      await expect(getRefreshToken()).resolves.toBeNull();
+      expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    }
+
     // 401 from /auth/refresh -> clears tokens and fires onUnauthorized once
+    onUnauthorized.mockClear();
+    await setRefreshToken('rt-keep');
     (global.fetch as jest.Mock).mockResolvedValueOnce({
       ok: false,
       status: 401,

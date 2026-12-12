@@ -1,6 +1,6 @@
 # Handoff: `auth-client-mobile-web` (`finance-app`)
 
-- **Current Phase:** Spec-Challenge Completed (0 Blocking) — Waiting for Human `Status: Approved` (`2026-12-11`)
+- **Current Phase:** Completed & Cross-Vendor Verified (`2026-12-12`)
 - **Risk Tier:** Tier 3 (Critical)
 - **Author Vendor:** Antigravity / Gemini
 - **Reviewer:** Claude Code (`architect/spec-challenge` + `reviewer/adversarial-diff-review`)
@@ -49,7 +49,11 @@
 - `make test` → PASS (Jest 11 suites / 52 tests passed, including native + jsdom web tests)
 - `make scan` → PASS (`total_high_critical: 24`, `baseline_count: 24`, `unlisted: []`, `expired: []`)
 - `make build` → PASS (Android `6.46 MB .hbc` + Web `4.03 MB .js` + `index.html` exported in single dry-run)
-- Pending `T4` cross-vendor adversarial diff review (`claude`).
+- Cross-vendor Adversarial Diff Review (`T4`, `claude`, `reviewer/adversarial-diff-review@v2`) → **0 Critical/High defects**; caught 3 Medium concurrency defects (**M1–M3**) + test gaps, all remediated and re-verified:
+  - **M1:** Added `authEpoch` checks after every `await` inside `fetchDatos` so logout never fires unauthenticated follow-up calls.
+  - **M2:** Updated `logoutAll()` to capture `accessToken`, call `bumpAuthEpoch()` + `clearTokens()` + `reset()` immediately, and fire remote `POST /auth/logout-all` best-effort afterward.
+  - **M3:** Added `authEpoch` checks in `executeRefresh` before calling `notifySessionExpired()` on empty-token / `400`/`401`/`403` branches and after `setRefreshToken`, preventing a stale refresh failure from wiping a newly logged-in user's session.
+  - Strengthened `tests/api-auth-refresh.test.ts` (strict `Bearer fresh-jwt` retry check, `400`/`403`/`500` refresh responses, M3 cross-user refresh-fail protection) and `tests/useAuthStore.test.ts` (M1 `fetchDatos` success-path abort check).
 
 ## Delegation Sessions
 
@@ -58,6 +62,7 @@
 | T0 (R1) | claude | default | spec-challenge (task-380) | - | 2026-12-11 |
 | T0-R2 | claude | - | 6f229097-c91c-4c24-9d44-aa930aafde8c | - | 2026-12-12 |
 | T0-R3 | claude | - | b3303ed4-b697-4357-8d05-ee404e2d8458 | - | 2026-12-12 |
+| T4 | claude | - | d5574b79-5d82-4398-b46a-0dbd3d53fdc0 | - | 2026-12-12 |
 
 ## Prompt Versions
 
@@ -66,3 +71,4 @@
 | T0 (R1) | architect/spec-challenge | v1 | Caught B1–B3, I1–I9, M1–M8; all folded into revised spec |
 | T0-R2 | architect/spec-challenge | v1 | Caught BL-1 (`refreshStore.ts` base file), I-1..I-4, M-1..M-3; all folded in |
 | T0-R3 | architect/spec-challenge | v1 | 0 Blocking; confirmed BL-1, I-1..I-3, M-1..M-3; exact I-4 wording + 3 minors folded in |
+| T4 | reviewer/adversarial-diff-review | v2 | 0 Critical/High; remediated M1–M3 session concurrency defects + strengthened S3/S4 tests |

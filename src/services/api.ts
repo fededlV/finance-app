@@ -205,6 +205,10 @@ const executeRefresh = async (): Promise<AuthTokensResponse> => {
   const epochBefore = getAuthEpoch();
   const storedRefresh = await getRefreshToken();
 
+  if (getAuthEpoch() !== epochBefore) {
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
   if (!storedRefresh) {
     return notifySessionExpired();
   }
@@ -226,6 +230,11 @@ const executeRefresh = async (): Promise<AuthTokensResponse> => {
 
   const jsonBody = await parseJsonBody(response);
 
+  // M3: Never clear a newer session's tokens if logout or account switch occurred mid-refresh
+  if (getAuthEpoch() !== epochBefore) {
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
   if (!response.ok) {
     if (REFRESH_CLEAR_STATUSES.has(response.status)) {
       return notifySessionExpired();
@@ -246,12 +255,13 @@ const executeRefresh = async (): Promise<AuthTokensResponse> => {
     throw new ParsingError('La respuesta de refresco no incluye los tokens esperados.');
   }
 
-  // B3: Discard rotated tokens if logout or account switch occurred while refresh was in flight
+  await setRefreshToken(payload.data.refresh_token);
+
   if (getAuthEpoch() !== epochBefore) {
+    await clearTokens();
     throw new ApiError('Sesión cerrada.', 401);
   }
 
-  await setRefreshToken(payload.data.refresh_token);
   setAccessToken(payload.data.access_token);
   return payload.data;
 };
@@ -752,9 +762,13 @@ export const api = {
     }
   },
 
-  async logoutAll(): Promise<void> {
+  async logoutAll(accessTokenOverride?: string): Promise<void> {
     try {
-      await request<{ ok: boolean }>('/auth/logout-all', { method: 'POST' });
+      const headers: Record<string, string> = {};
+      if (accessTokenOverride) {
+        headers.Authorization = `Bearer ${accessTokenOverride}`;
+      }
+      await request<{ ok: boolean }>('/auth/logout-all', { method: 'POST', headers });
     } catch (error) {
       throw toFriendlyError(error);
     }

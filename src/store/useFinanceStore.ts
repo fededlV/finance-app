@@ -210,6 +210,9 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         api.getPeriodos(),
         api.getCategorias().catch(() => get().categorias),
       ]);
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
 
       let currentPeriod: Periodo;
       if (periodoId && periodoId > 0) {
@@ -218,16 +221,26 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       } else {
         currentPeriod = await api.getPeriodoActual();
       }
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
 
       const activePeriodId = currentPeriod.id;
 
       // Fetch summary and data
       const resumenData = await api.getResumen(activePeriodId);
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
+
       let comparativaData: ResumenComparativa | null = null;
       try {
         comparativaData = await api.getComparativa(activePeriodId);
       } catch (err) {
         console.warn('Failed to fetch comparativa inside fetchDatos:', err);
+      }
+      if (getAuthEpoch() !== epochBefore) {
+        return;
       }
 
       const [gastosData, ahorrosData, ingresosData] = await Promise.all([
@@ -235,6 +248,9 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         api.getAhorros(),
         api.getIngresos({ periodo_id: activePeriodId }),
       ]);
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
 
       const tipoCambio = currentPeriod.tipo_cambio_usd ?? 1;
       const totalAhorradoArs =
