@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import LoginScreen from '../app/(auth)/login';
 import RegisterScreen from '../app/(auth)/register';
 import { useAuthStore } from '../src/store/useAuthStore';
@@ -62,7 +62,9 @@ describe('Auth screens validation & submission (S5)', () => {
       });
     });
 
-    useAuthStore.setState({ error: 'Credenciales invalidas.' });
+    await act(async () => {
+      useAuthStore.setState({ error: 'Credenciales invalidas.' });
+    });
     await rerender(<LoginScreen />);
     expect(getByTestId('auth-error-banner').props.children.props.children).toBe(
       'Credenciales invalidas.',
