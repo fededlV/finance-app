@@ -1,4 +1,11 @@
 import type {
+  AuthSessionResponse,
+  AuthTokensResponse,
+  LoginInput,
+  RegisterInput,
+  UsuarioPublico,
+} from '../types/auth';
+import type {
   Ahorro,
   ApiErrorResponse,
   ApiSuccessResponse,
@@ -18,7 +25,15 @@ import type {
   CrearIngresoInput,
   GetIngresosFiltros,
 } from '../types/finance';
-const HANDLED_ERROR_STATUSES = new Set([400, 404, 409, 422, 500]);
+import { getAccessToken } from './tokenStorage';
+
+const HANDLED_ERROR_STATUSES = new Set([400, 401, 403, 404, 409, 422, 429, 500]);
+const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/register',
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+]);
 
 type RequestMode = 'standard' | 'direct';
 
@@ -140,12 +155,46 @@ const toFriendlyError = (error: unknown): Error => {
   return new ApiError('Error inesperado al consumir la API.');
 };
 
-const getDefaultHeaders = (baseUrl: string): Record<string, string> => {
+const buildHeaders = (
+  extraHeaders?: HeadersInit,
+  includeJsonContentType = true,
+  includeAuth = true,
+): Record<string, string> => {
   const headers: Record<string, string> = {};
-  if (typeof __DEV__ !== 'undefined' && __DEV__ && /\bngrok\b/i.test(baseUrl)) {
-    headers['ngrok-skip-browser-warning'] = 'true';
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (extraHeaders && !Array.isArray(extraHeaders) && !(extraHeaders instanceof Headers)) {
+    Object.assign(headers, extraHeaders);
+  }
+  if (includeAuth) {
+    const token = getAccessToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
   }
   return headers;
+};
+
+const authorizedFetch = async (
+  path: string,
+  options: RequestInit,
+  includeJsonContentType = true,
+): Promise<Response> => {
+  const baseUrl = getApiBaseUrl();
+  const isPublicAuth = PUBLIC_AUTH_PATHS.has(path.split('?')[0]);
+
+  try {
+    return await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers: buildHeaders(options.headers, includeJsonContentType, !isPublicAuth),
+    });
+  } catch (err) {
+    throw new NetworkError(
+      'No se pudo conectar con el servidor. Verifica tu conexión de red.',
+      err,
+    );
+  }
 };
 
 const buildQueryString = (query?: GetGastosFiltros | GetIngresosFiltros): string => {
@@ -180,23 +229,7 @@ const request = async <T>(
   options: RequestInit,
   mode: RequestMode = 'standard',
 ): Promise<T> => {
-  const baseUrl = getApiBaseUrl();
-  let response: Response;
-  try {
-    response = await fetch(`${baseUrl}${path}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...getDefaultHeaders(baseUrl),
-        ...(options.headers ?? {}),
-      },
-    });
-  } catch (err) {
-    throw new NetworkError(
-      'No se pudo conectar con el servidor. Verifica tu conexión de red.',
-      err,
-    );
-  }
+  const response = await authorizedFetch(path, options, true);
 
   const jsonBody = await parseJsonBody(response);
 
@@ -544,13 +577,73 @@ export const api = {
     }
   },
 
+  async register(input: RegisterInput): Promise<AuthSessionResponse> {
+    try {
+      return await request<AuthSessionResponse>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async login(input: LoginInput): Promise<AuthSessionResponse> {
+    try {
+      return await request<AuthSessionResponse>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async refresh(refreshToken: string): Promise<AuthTokensResponse> {
+    try {
+      return await request<AuthTokensResponse>('/auth/refresh', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async logout(refreshToken: string): Promise<void> {
+    try {
+      await request<{ ok: boolean }>('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async logoutAll(): Promise<void> {
+    try {
+      await request<{ ok: boolean }>('/auth/logout-all', { method: 'POST' });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async getMe(): Promise<UsuarioPublico> {
+    try {
+      return await request<UsuarioPublico>('/auth/me', { method: 'GET' });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
   async exportarPeriodoExcel(periodoId: number): Promise<string> {
     try {
-      const baseUrl = getApiBaseUrl();
-      const response = await fetch(`${baseUrl}/transacciones/exportar?periodo_id=${periodoId}`, {
-        method: 'GET',
-        headers: getDefaultHeaders(baseUrl),
-      });
+      const response = await authorizedFetch(
+        `/transacciones/exportar?periodo_id=${periodoId}`,
+        { method: 'GET' },
+        false,
+      );
 
       if (!response.ok) {
         let errMsg = `Error HTTP ${response.status}`;

@@ -1,4 +1,5 @@
 import { api, ApiError, NetworkError, ParsingError } from '../src/services/api';
+import { setAccessToken } from '../src/services/tokenStorage';
 
 const originalEnv = process.env.EXPO_PUBLIC_API_URL;
 const originalFetch = global.fetch;
@@ -201,33 +202,65 @@ describe('api service', () => {
     await expect(api.getPeriodoActual()).rejects.toBeInstanceOf(ParsingError);
   });
 
-  it('does not send ngrok-skip-browser-warning header for non-ngrok URLs (standard and export)', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify({ data: [] }),
-    });
+  it('never sends ngrok-skip-browser-warning header even for ngrok URLs and attaches Bearer token', async () => {
+    const prevUrl = process.env.EXPO_PUBLIC_API_URL;
+    process.env.EXPO_PUBLIC_API_URL = 'https://demo.ngrok-free.dev';
+    setAccessToken('jwt-test-token');
 
-    await api.getPeriodos();
+    try {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ data: [] }),
+      });
 
-    const [, options] = (global.fetch as jest.Mock).mock.calls[0] as [
-      string,
-      { headers: Record<string, string> },
-    ];
-    expect(options.headers['ngrok-skip-browser-warning']).toBeUndefined();
+      await api.getPeriodos();
 
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      arrayBuffer: async () => new Uint8Array([80, 75, 3, 4]).buffer,
-    });
+      const [, options] = (global.fetch as jest.Mock).mock.calls[0] as [
+        string,
+        { headers: Record<string, string> },
+      ];
+      expect(options.headers['ngrok-skip-browser-warning']).toBeUndefined();
+      expect(options.headers.Authorization).toBe('Bearer jwt-test-token');
 
-    await api.exportarPeriodoExcel(1);
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => new Uint8Array([80, 75, 3, 4]).buffer,
+      });
 
-    const [, exportOptions] = (global.fetch as jest.Mock).mock.calls[1] as [
-      string,
-      { headers: Record<string, string> },
-    ];
-    expect(exportOptions.headers['ngrok-skip-browser-warning']).toBeUndefined();
+      await api.exportarPeriodoExcel(1);
+
+      const [, exportOptions] = (global.fetch as jest.Mock).mock.calls[1] as [
+        string,
+        { headers: Record<string, string> },
+      ];
+      expect(exportOptions.headers['ngrok-skip-browser-warning']).toBeUndefined();
+      expect(exportOptions.headers.Authorization).toBe('Bearer jwt-test-token');
+
+      // Public /auth/login does NOT attach Authorization header
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            data: {
+              usuario: { id: 1, email: 'a@b.com', nombre: 'A', creado_en: '2026-12-11' },
+              access_token: 'new-jwt',
+              refresh_token: 'new-rt',
+              expires_in: 900,
+            },
+          }),
+      });
+      await api.login({ email: 'a@b.com', password: 'Password123!' });
+      const [, loginOptions] = (global.fetch as jest.Mock).mock.calls[2] as [
+        string,
+        { headers: Record<string, string> },
+      ];
+      expect(loginOptions.headers.Authorization).toBeUndefined();
+    } finally {
+      setAccessToken(null);
+      process.env.EXPO_PUBLIC_API_URL = prevUrl;
+    }
   });
 });
