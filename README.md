@@ -1,63 +1,62 @@
 # FinanceApp - Frontend Core
 
-Este documento detalla las especificaciones técnicas, la arquitectura de módulos y los objetivos del frontend de la aplicación FinanceApp.
+Aplicación mobile de gestión de finanzas personales (MisFinanzas) construida con React Native y Expo, conectada a la API REST `finance-api`.
 
 ## 🎯 Objetivo del Proyecto
-El objetivo principal de este desarrollo es proporcionar una **interfaz de usuario premium, intuitiva y de alto rendimiento** para la gestión de finanzas personales. 
 
-Este frontend busca:
-1.  **Simplificar la carga de datos**: Permitir al usuario registrar ingresos, gastos y ahorros en segundos.
-2.  **Visualización Inteligente**: Transformar datos transaccionales en información accionable mediante gráficos dinámicos y análisis comparativos.
-3.  **Experiencia de Usuario (UX) Superior**: Implementar un diseño basado en los principios de **One UI**, optimizado para el uso con una sola mano y pantallas AMOLED (Dark Mode total).
+Proporcionar una **interfaz intuitiva y de alto rendimiento** para la gestión de finanzas personales:
+
+1. **Carga ágil de movimientos**: Registrar, editar y eliminar ingresos, gastos y ahorros (ARS/USD) por período mensual.
+2. **Visualización inteligente**: Resumen de saldos, distribución de gastos por categoría, comparativa intermensual y exportación a Excel (`.xlsx`).
+3. **Experiencia mobile (UX)**: Diseño basado en principios de **One UI**, optimizado para uso con una sola mano y soporte de tema Claro/Oscuro/Sistema.
 
 ---
 
 ## 🚀 Características Técnicas
--   **Framework**: React Native con **Expo SDK 54**.
--   **Lenguaje**: TypeScript (Tipado estricto).
--   **Navegación**: **Expo Router v4** (File-based routing).
--   **Estilos**: **NativeWind v4** (Basado en Tailwind CSS) con soporte para Modo Oscuro dinámico.
--   **Gráficos**: **Victory Native XL** con aceleración por hardware vía **Skia**.
--   **Estado Global**: **Zustand** con optimización de re-renderizado mediante selectores shallow.
+
+- **Framework**: React Native `0.81` con **Expo SDK 54**.
+- **Lenguaje**: TypeScript (tipado estricto).
+- **Navegación**: **Expo Router v6** (file-based routing).
+- **Estilos**: **NativeWind v4** (Tailwind CSS) con soporte para Modo Oscuro dinámico.
+- **Gráficos**: **Victory Native XL** con aceleración por hardware vía **Skia**.
+- **Estado Global**: **Zustand 5** respaldado por la API REST (`src/services/api.ts`).
+- **Calidad y Tests**: `oxlint`, `oxfmt`, Jest (`jest-expo`) y React Native Testing Library.
 
 ---
 
 ## 🧩 Arquitectura de Módulos
 
-El proyecto está organizado de forma modular para facilitar la escalabilidad y el mantenimiento:
+### 1. Sistema de Rutas (`app/`)
 
-### 1. Sistema de Rutas y Navegación (`app/`)
-Se encarga de la estructura jerárquica de la aplicación utilizando el sistema basado en archivos de Expo Router.
--   **`_layout.tsx`**: Define el Root Stack, manejando modales globales y el contexto de área segura (SafeArea).
--   **`(tabs)/`**: Organiza la navegación por pestañas (Inicio, Gastos, Estadísticas, Ajustes).
--   **`nueva-transaccion.tsx`**: Módulo de entrada de datos configurado como modal nativo.
+- **`_layout.tsx`**: Root Stack, tema y contexto de SafeArea.
+- **`(tabs)/`**: Navegación por pestañas (`index.tsx` Inicio, `transacciones.tsx` Transacciones, `resumen.tsx` Resumen, `configuracion.tsx` Configuración).
+- **`agregar-transaccion.tsx`** y **`editar-transaccion.tsx`**: Pantallas de alta y edición de movimientos (incluye categoría personalizada en `nota` para gastos en `"Otros"`).
 
-### 2. Gestión de Estado Global (`src/store/`)
--   **`useFinanceStore.ts`**: Es el cerebro de la aplicación. Gestiona la base de datos en RAM (Zustand), permitiendo añadir, editar y eliminar transacciones de forma reactiva en toda la app.
+### 2. Capa de Datos y Estado (`src/services/`, `src/store/`)
 
-### 3. Componentes de Interfaz (`src/components/`)
-Componentes atómicos y moleculares reutilizables siguiendo la estética One UI:
--   **`SaldoCard`**: Tarjetas interactivas para visualizar Balances e Ingresos.
--   **`TransaccionItem`**: Fila estilizada para registros individuales con semántica de colores.
--   **`ComparacionMensualCard`**: Lógica visual para analizar rendimiento vs. meses anteriores.
--   **`CategoriaChip`**: Selectores horizontales para filtrado rápido.
+- **`src/services/api.ts`**: Cliente HTTP tipado contra `EXPO_PUBLIC_API_URL` (períodos, categorías dinámicas, gastos, ingresos, ahorros, presupuestos, resumen, comparativa y exportación `.xlsx`).
+- **`src/store/useFinanceStore.ts`**: Store global Zustand que sincroniza los datos del período activo, categorías dinámicas y edición segura ante cambios de tipo de transacción.
+- **`src/utils/currency.ts`**: Formateo y parseo de montos en centavos enteros (`MONEY_FACTOR = 100`, formato argentino `4.320,50` ↔ `432050`).
 
-### 4. Capa de Datos y Mocks (`src/mocks/`)
--   **`data.ts`**: Centraliza los datos iniciales "semilla" y funciones de utilidad para cálculos financieros (agrupación por categorías, porcentajes de ahorro, etc.).
+### 3. Componentes y Tipos (`src/components/`, `src/types/`)
 
-### 5. Definición de Tipos (`src/types/`)
--   **`index.ts`**: Contiene las interfaces e invariantes de negocio (Transaccion, TipoTransaccion, CategoriaInfo), asegurando la integridad de los datos en todos los módulos.
+- **`src/components/ui/`**: Componentes reutilizables (`SaldoCard`, `TransaccionItem`, `ComparacionMensualCard`, `CategoriaChip`, `PeriodoSelector`, etc.).
+- **`src/types/`**: Contratos de dominio de la API (`finance.ts`) y modelos de UI (`index.ts`).
 
 ---
 
-## 🛠️ Modulos Realizados
+## 🛠️ Comandos de Desarrollo
 
-1.  **Módulo de Dashboard**: Pantalla de inicio con resumen jerárquico de saldos y acceso rápido a últimas actividades.
-2.  **Módulo de Listado Inteligente**: Visualización detallada de transacciones con filtrado dinámico por categoría y tipo (Ingresos/Gastos).
-3.  **Módulo de Estadísticas**: Análisis visual de distribución de gastos (Gráficos de Torta) e histórico mensual (Gráficos de Barras).
-4.  **Módulo de Carga y Edición**: Formulario unificado que permite registrar nuevos movimientos o editar existentes con validaciones en tiempo real.
-5.  **Módulo de Configuración**: Gestión de temas (Claro/Oscuro/Sistema) y perfil de usuario.
+```bash
+make setup     # Instalar dependencias (npm ci)
+npm start      # Levantar Expo dev server
+make fmt       # Verificar formato (oxfmt --check; make fmt-fix para corregir)
+make lint      # oxlint + tsc --noEmit
+make test      # Suite Jest + RNTL
+make scan      # Auditoría SCA contra .github/sca-baseline.json
+make build     # Dry-run offline bundle Android (expo export)
+```
 
 ---
 
-**Estado Actual**: Frontend 100% funcional en memoria, estructurado para una integración inmediata con servicios de Backend mediante Fetch API.
+**Estado Actual**: Integrado con `finance-api` (REST API con persistencia en Cloudflare D1) y cubierto por tests automatizados y CI.
