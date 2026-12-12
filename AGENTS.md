@@ -13,7 +13,7 @@ Unified 10-verb Command Contract (`just` primary, `make` fallback — local, hoo
 | `fmt` | Format check (`fmt-fix` to auto-format) | `make fmt` | Wired (`oxfmt --check`; `make fmt-fix` runs `oxfmt --write`) |
 | `test` | Full automated test suite | `make test` | Wired (`jest --ci` with `jest-expo` + RNTL) |
 | `test-diff` | Fast targeted tests + diff coverage/mutation | `make test-diff` | Wired (`jest --ci --onlyChanged --passWithNoTests`) |
-| `build` | Compile / bundle / build artifacts | `make build` | Wired (`expo export --platform android --output-dir .expo/dry-run`, offline dry-run) |
+| `build` | Compile / bundle / build artifacts | `make build` | Wired (`expo export --platform android --platform web --output-dir .expo/dry-run`, offline dry-run) |
 | `scan` | Local DevSecOps checks (SCA) | `make scan` | Wired (`./scripts/sca-gate.sh` against `.github/sca-baseline.json`; CI adds Gitleaks + CodeQL) |
 | `e2e` | End-to-end / browser / integration suite | `make e2e` | **TODO** — no E2E runner wired |
 | `release` | Dry-run / package release (human-authorized) | `make release` | **TODO** — pending release pipeline |

@@ -41,7 +41,15 @@
 
 ## Verification Evidence
 - Cross-vendor Spec-Challenge (`T0-R3`, `claude`) → **0 Blocking**; exact I-4 + minor polish applied per auditor's sign-off.
-- Waiting for explicit human `Status: Approved` before starting `T1a`.
+- Human `Status: Approved` obtained (`2026-12-12`).
+- `git ls-files '.env*'` → `.env.example` only; `git check-ignore .env.development .env.production` → exit `0`
+- `grep -rn "dangerouslySetInnerHTML" app/ src/` → `0` matches
+- `make fmt` → PASS (`oxfmt --check`, 54 files)
+- `make lint` → PASS (`oxlint` 6 baseline warnings / 0 new warnings / 0 errors + `tsc --noEmit`)
+- `make test` → PASS (Jest 11 suites / 52 tests passed, including native + jsdom web tests)
+- `make scan` → PASS (`total_high_critical: 24`, `baseline_count: 24`, `unlisted: []`, `expired: []`)
+- `make build` → PASS (Android `6.46 MB .hbc` + Web `4.03 MB .js` + `index.html` exported in single dry-run)
+- Pending `T4` cross-vendor adversarial diff review (`claude`).
 
 ## Delegation Sessions
 

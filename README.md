@@ -1,6 +1,6 @@
 # FinanceApp - Frontend Core
 
-Aplicación mobile de gestión de finanzas personales (MisFinanzas) construida con React Native y Expo, conectada a la API REST `finance-api`.
+Aplicación mobile y web de gestión de finanzas personales (MisFinanzas) construida con React Native, Expo y `react-native-web`, conectada a la API REST autenticada `finance-api`.
 
 ## 🎯 Objetivo del Proyecto
 
@@ -28,15 +28,17 @@ Proporcionar una **interfaz intuitiva y de alto rendimiento** para la gestión d
 
 ### 1. Sistema de Rutas (`app/`)
 
-- **`_layout.tsx`**: Root Stack, tema y contexto de SafeArea.
-- **`(tabs)/`**: Navegación por pestañas (`index.tsx` Inicio, `transacciones.tsx` Transacciones, `resumen.tsx` Resumen, `configuracion.tsx` Configuración).
+- **`_layout.tsx`**: Root Stack con `Stack.Protected` (Expo Router v6), hidratación de sesión, pantalla offline con reintento, tema AMOLED y SafeArea.
+- **`(auth)/`**: Flujo de autenticación responsive Mobile + Web (`login.tsx`, `register.tsx` con validación Zod y campo opcional de `claim_token`).
+- **`(tabs)/`**: Navegación por pestañas protegida (`index.tsx` Inicio, `transacciones.tsx` Transacciones, `resumen.tsx` Resumen + exportación `.xlsx` Mobile/Web, `configuracion.tsx` Perfil + Cerrar Sesión / Cerrar en todos los dispositivos).
 - **`agregar-transaccion.tsx`** y **`editar-transaccion.tsx`**: Pantallas de alta y edición de movimientos (incluye categoría personalizada en `nota` para gastos en `"Otros"`).
 
 ### 2. Capa de Datos y Estado (`src/services/`, `src/store/`)
 
-- **`src/services/api.ts`**: Cliente HTTP tipado contra `EXPO_PUBLIC_API_URL` (períodos, categorías dinámicas, gastos, ingresos, ahorros, presupuestos, resumen, comparativa y exportación `.xlsx`).
-- **`src/store/useFinanceStore.ts`**: Store global Zustand que sincroniza los datos del período activo, categorías dinámicas y edición segura ante cambios de tipo de transacción.
-- **`src/utils/currency.ts`**: Formateo y parseo de montos en centavos enteros (`MONEY_FACTOR = 100`, formato argentino `4.320,50` ↔ `432050`).
+- **`src/services/tokenStorage.ts`** + **`refreshStore.ts`** / **`refreshStore.web.ts`**: `access_token` y `authEpoch` estrictamente en memoria; `refresh_token` en `expo-secure-store` (iOS/Android) y `window.sessionStorage` (Web).
+- **`src/services/api.ts`**: Cliente HTTP autenticado contra `EXPO_PUBLIC_API_URL` con `authorizedFetch` compartido, refresh single-flight ante `401` y soporte para períodos, categorías, gastos, ingresos, ahorros, presupuestos, resumen, comparativa y exportación `.xlsx`.
+- **`src/store/useAuthStore.ts`** y **`src/store/useFinanceStore.ts`**: Stores globales Zustand con `reset()` completo al cerrar sesión y guardas `authEpoch` contra respuestas stale.
+- **`src/utils/platform.ts`** y **`src/utils/currency.ts`**: Helpers Mobile+Web (`confirmAction`, `notifyMessage`, `exportXlsxBase64`) y formateo de centavos enteros (`MONEY_FACTOR = 100`).
 
 ### 3. Componentes y Tipos (`src/components/`, `src/types/`)
 
@@ -54,8 +56,13 @@ make fmt       # Verificar formato (oxfmt --check; make fmt-fix para corregir)
 make lint      # oxlint + tsc --noEmit
 make test      # Suite Jest + RNTL
 make scan      # Auditoría SCA contra .github/sca-baseline.json
-make build     # Dry-run offline bundle Android (expo export)
+make build     # Dry-run offline bundles Android + Web (expo export)
 ```
+
+### Variables de entorno y EAS
+- Copiar `.env.example` a `.env.development` / `.env.production` localmente (`.env*` está ignorado por Git).
+- Para builds en EAS cloud, aprovisionar `EXPO_PUBLIC_API_URL` mediante `eas env:create --name EXPO_PUBLIC_API_URL --value <url> --environment production`.
+- Para desplegar Web, incluir el origen exacto en `ALLOWED_ORIGINS` de `finance-api`.
 
 ---
 
