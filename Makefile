@@ -30,7 +30,7 @@ test-diff:
 
 build:
 	rm -rf .expo/dry-run
-	EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_URL=https://example.invalid npx --no-install expo export --platform android --output-dir .expo/dry-run
+	EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_URL=https://example.invalid npx --no-install expo export --platform android --platform web --output-dir .expo/dry-run
 
 scan:
 	./scripts/sca-gate.sh
