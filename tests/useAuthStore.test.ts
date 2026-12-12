@@ -1,0 +1,266 @@
+import { api, ApiError, NetworkError } from '../src/services/api';
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  setAccessToken,
+  setRefreshToken,
+} from '../src/services/tokenStorage';
+import { useAuthStore } from '../src/store/useAuthStore';
+import { INITIAL_FINANCE_STATE, useFinanceStore } from '../src/store/useFinanceStore';
+
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    getItemAsync: jest.fn(async (k: string) => store.get(k) ?? null),
+    setItemAsync: jest.fn(async (k: string, v: string) => {
+      store.set(k, v);
+    }),
+    deleteItemAsync: jest.fn(async (k: string) => {
+      store.delete(k);
+    }),
+  };
+});
+
+const SAMPLE_USER = {
+  id: 1,
+  email: 'fede@example.com',
+  nombre: 'Fede',
+  creado_en: '2026-12-11',
+};
+
+const getFinanceDataSnapshot = () => {
+  const s = useFinanceStore.getState();
+  return {
+    transacciones: s.transacciones,
+    categorias: s.categorias,
+    balance: s.balance,
+    periodo: s.periodo,
+    periodos: s.periodos,
+    isLoading: s.isLoading,
+    error: s.error,
+    comparativa: s.comparativa,
+    resumen: s.resumen,
+    categoriaFrecuencia: s.categoriaFrecuencia,
+  };
+};
+
+describe('useAuthStore lifecycle & useFinanceStore isolation (S4)', () => {
+  const originalFetch = global.fetch;
+
+  beforeEach(async () => {
+    process.env.EXPO_PUBLIC_API_URL = 'https://api.example.com';
+    global.fetch = jest.fn();
+    await clearTokens();
+    useFinanceStore.getState().reset();
+    useAuthStore.setState({ status: 'hydrating', user: null, error: null, submitting: false });
+  });
+
+  afterAll(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('deduplicates concurrent hydrate() calls and authenticates when refresh + /auth/me succeed', async () => {
+    await setRefreshToken('rt-valid');
+    let refreshCalls = 0;
+
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      if (url.endsWith('/auth/refresh')) {
+        refreshCalls += 1;
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              data: { access_token: 'jwt-new', refresh_token: 'rt-2', expires_in: 900 },
+            }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ data: SAMPLE_USER }),
+      };
+    });
+
+    await Promise.all([useAuthStore.getState().hydrate(), useAuthStore.getState().hydrate()]);
+
+    expect(refreshCalls).toBe(1);
+    expect(useAuthStore.getState().status).toBe('authenticated');
+    expect(useAuthStore.getState().user).toEqual(SAMPLE_USER);
+    expect(getAccessToken()).toBe('jwt-new');
+  });
+
+  it('transitions to offline (keeping token) on NetworkError and unauthenticated (clearing token) on 401', async () => {
+    await setRefreshToken('rt-offline');
+    (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('No internet'));
+
+    await useAuthStore.getState().hydrate();
+    expect(useAuthStore.getState().status).toBe('offline');
+    await expect(getRefreshToken()).resolves.toBe('rt-offline');
+
+    // Now 401 -> clears token, resets finance store, unauthenticated
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      text: async () => JSON.stringify({ error: 'Token invalido' }),
+    });
+
+    await useAuthStore.getState().hydrate();
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+    await expect(getRefreshToken()).resolves.toBeNull();
+  });
+
+  it('wipes useFinanceStore to INITIAL_FINANCE_STATE on logout, logoutAll, and session expiry', async () => {
+    const populateStore = () => {
+      useFinanceStore.setState({
+        transacciones: [
+          {
+            id: 'g-1',
+            tipo: 'gasto',
+            categoria: 'alimentacion',
+            descripcion: 'Privado',
+            monto: 9999,
+            fecha: '2026-12-01',
+          },
+        ],
+        balance: { total: 500, ingresos: 1000, egresos: 500, ahorros: 0 },
+        periodo: {
+          id: 1,
+          mes: 12,
+          anio: 2026,
+          dinero_inicial: 1000,
+          tipo_cambio_usd: null,
+          created_at: '2026-12-01',
+          updated_at: '2026-12-01',
+        },
+        periodos: [
+          {
+            id: 1,
+            mes: 12,
+            anio: 2026,
+            dinero_inicial: 1000,
+            tipo_cambio_usd: null,
+            created_at: '2026-12-01',
+            updated_at: '2026-12-01',
+          },
+        ],
+        categoriaFrecuencia: { alimentacion: 3 },
+        isLoading: true,
+        error: new Error('stale'),
+      });
+    };
+
+    // logout()
+    populateStore();
+    setAccessToken('jwt-a');
+    await setRefreshToken('rt-a');
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ data: { ok: true } }),
+    });
+    await useAuthStore.getState().logout();
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+    expect(getFinanceDataSnapshot()).toEqual(INITIAL_FINANCE_STATE);
+    await expect(getRefreshToken()).resolves.toBeNull();
+
+    // logoutAll()
+    populateStore();
+    setAccessToken('jwt-b');
+    await setRefreshToken('rt-b');
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ data: { ok: true } }),
+    });
+    await useAuthStore.getState().logoutAll();
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+    expect(getFinanceDataSnapshot()).toEqual(INITIAL_FINANCE_STATE);
+
+    // handleSessionExpired()
+    populateStore();
+    useAuthStore.getState().handleSessionExpired();
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+    expect(getFinanceDataSnapshot()).toEqual(INITIAL_FINANCE_STATE);
+  });
+
+  it('discards in-flight fetchDatos (try & catch), fetchComparativa, and chained mutation fetchDatos after logout (B3, I-1)', async () => {
+    // 1. fetchDatos catch path discarded after logout
+    let rejectPeriodos!: (err: Error) => void;
+    const getPeriodosSpy = jest.spyOn(api, 'getPeriodos').mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectPeriodos = reject;
+        }),
+    );
+    const getCategoriasSpy = jest.spyOn(api, 'getCategorias').mockResolvedValueOnce([]);
+
+    const pendingFetch = useFinanceStore.getState().fetchDatos();
+    await useAuthStore.getState().logout();
+    rejectPeriodos(new NetworkError('network boom'));
+    await pendingFetch;
+    expect(getFinanceDataSnapshot()).toEqual(INITIAL_FINANCE_STATE);
+
+    // 2. fetchComparativa discarded after logout
+    let resolveComp!: (val: unknown) => void;
+    const getCompSpy = jest.spyOn(api, 'getComparativa').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveComp = resolve as (val: unknown) => void;
+        }) as ReturnType<typeof api.getComparativa>,
+    );
+
+    const pendingComp = useFinanceStore.getState().fetchComparativa(1);
+    await useAuthStore.getState().logout();
+    resolveComp({
+      periodo_actual: { id: 1, mes: 5, anio: 2026, total_gastado: 100, total_ahorrado_ars: 0 },
+      periodo_anterior: { id: 0, mes: 4, anio: 2026, total_gastado: 0, total_ahorrado_ars: 0 },
+      variacion_gastos_pct: 0,
+      variacion_ahorros_pct: 0,
+    });
+    await pendingComp;
+    expect(useFinanceStore.getState().comparativa).toBeNull();
+
+    // 3. Chained fetchDatos inside addTransaccion skipped after logout
+    useFinanceStore.setState({
+      periodo: {
+        id: 5,
+        mes: 5,
+        anio: 2026,
+        dinero_inicial: 0,
+        tipo_cambio_usd: null,
+        created_at: '2026-05-01',
+        updated_at: '2026-05-01',
+      },
+    });
+    let resolveCreate!: (val: unknown) => void;
+    const crearGastoSpy = jest.spyOn(api, 'crearGasto').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve as (val: unknown) => void;
+        }) as ReturnType<typeof api.crearGasto>,
+    );
+    const fetchDatosSpy = jest.spyOn(useFinanceStore.getState(), 'fetchDatos');
+
+    const pendingAdd = useFinanceStore.getState().addTransaccion('gasto', {
+      categoria_id: 1,
+      descripcion: 'Test',
+      monto: 100,
+      fecha: '2026-05-01',
+    });
+    await useAuthStore.getState().logout();
+    resolveCreate({ id: 99 });
+    await pendingAdd;
+    expect(fetchDatosSpy).not.toHaveBeenCalled();
+
+    // Keep ApiError import referenced
+    expect(new ApiError('x', 401).status).toBe(401);
+
+    getPeriodosSpy.mockRestore();
+    getCategoriasSpy.mockRestore();
+    getCompSpy.mockRestore();
+    crearGastoSpy.mockRestore();
+    fetchDatosSpy.mockRestore();
+  });
+});
