@@ -185,6 +185,63 @@ describe('useAuthStore lifecycle & useFinanceStore isolation (S4)', () => {
     expect(getFinanceDataSnapshot()).toEqual(INITIAL_FINANCE_STATE);
   });
 
+  it('logoutAll() revokes all sessions even when the in-memory access token has expired (R3)', async () => {
+    const jsonResponse = (status: number, body: unknown) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      text: async () => JSON.stringify(body),
+    });
+    useAuthStore.setState({ status: 'authenticated', user: SAMPLE_USER, error: null });
+    setAccessToken('jwt-expired');
+    await setRefreshToken('rt-c');
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(401, { error: 'Token expirado' }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { data: { access_token: 'jwt-fresh', refresh_token: 'rt-rotated' } }),
+      )
+      .mockResolvedValueOnce(jsonResponse(200, { data: { ok: true } }));
+
+    await useAuthStore.getState().logoutAll();
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => ({
+      url: String(url),
+      auth: (init?.headers as Record<string, string> | undefined)?.Authorization,
+      body: init?.body,
+    }));
+    expect(calls).toEqual([
+      expect.objectContaining({
+        url: 'https://api.example.com/auth/logout-all',
+        auth: 'Bearer jwt-expired',
+      }),
+      expect.objectContaining({
+        url: 'https://api.example.com/auth/refresh',
+        body: JSON.stringify({ refresh_token: 'rt-c' }),
+      }),
+      expect.objectContaining({
+        url: 'https://api.example.com/auth/logout-all',
+        auth: 'Bearer jwt-fresh',
+      }),
+    ]);
+    // Intentional logout: no "session expired" error, and rotated tokens are never persisted.
+    expect(useAuthStore.getState()).toMatchObject({ status: 'unauthenticated', error: null });
+    expect(getAccessToken()).toBeNull();
+    await expect(getRefreshToken()).resolves.toBeNull();
+  });
+
+  it('logoutAll() clears the local session immediately and swallows remote failures (M2)', async () => {
+    useAuthStore.setState({ status: 'authenticated', user: SAMPLE_USER, error: null });
+    setAccessToken('jwt-d');
+    await setRefreshToken('rt-d');
+    (global.fetch as jest.Mock).mockRejectedValue(new TypeError('Network request failed'));
+
+    await expect(useAuthStore.getState().logoutAll()).resolves.toBeUndefined();
+
+    expect(useAuthStore.getState()).toMatchObject({ status: 'unauthenticated', error: null });
+    expect(getAccessToken()).toBeNull();
+    await expect(getRefreshToken()).resolves.toBeNull();
+  });
+
   it('discards in-flight fetchDatos (try & catch), aborts follow-up calls, and skips chained mutation fetchDatos after logout (B3, I-1, M1)', async () => {
     // 1a. fetchDatos success path aborts before firing follow-up getPeriodoActual after logout (M1)
     let resolvePeriodos!: (val: unknown) => void;
