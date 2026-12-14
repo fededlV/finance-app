@@ -44,7 +44,7 @@ jobs:
         run: make test
 
   build-dry-run:
-    name: Expo Android Dry-Run Bundle
+    name: Expo Android & Web Dry-Run Bundle
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -65,10 +65,12 @@ jobs:
       - name: Install dependencies
         run: make setup
 
-      - name: Export Android JS bundle (dry-run)
+      - name: Export Android & Web bundles (dry-run)
         run: |
           make build
           test -n "$(find .expo/dry-run/_expo/static/js/android -maxdepth 1 -name '*.hbc' | head -n 1)"
+          test -f .expo/dry-run/index.html
+          test -n "$(find .expo/dry-run/_expo/static/js/web -maxdepth 1 -name '*.js' | head -n 1)"
 
   sca:
     name: SCA (Baseline-Gated npm audit)

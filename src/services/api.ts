@@ -1,4 +1,11 @@
 import type {
+  AuthSessionResponse,
+  AuthTokensResponse,
+  LoginInput,
+  RegisterInput,
+  UsuarioPublico,
+} from '../types/auth';
+import type {
   Ahorro,
   ApiErrorResponse,
   ApiSuccessResponse,
@@ -18,7 +25,40 @@ import type {
   CrearIngresoInput,
   GetIngresosFiltros,
 } from '../types/finance';
-const HANDLED_ERROR_STATUSES = new Set([400, 404, 409, 422, 500]);
+import {
+  bumpAuthEpoch,
+  clearTokens,
+  getAccessToken,
+  getAuthEpoch,
+  getRefreshToken,
+  setAccessToken,
+  setRefreshToken,
+} from './tokenStorage';
+
+const HANDLED_ERROR_STATUSES = new Set([400, 401, 403, 404, 409, 422, 429, 500]);
+const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/register',
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+]);
+const REFRESH_CLEAR_STATUSES = new Set([400, 401, 403]);
+
+type UnauthorizedHandler = () => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+let refreshInFlight: Promise<AuthTokensResponse> | null = null;
+
+export const setUnauthorizedHandler = (handler: UnauthorizedHandler | null): void => {
+  unauthorizedHandler = handler;
+};
+
+const notifySessionExpired = async (): Promise<never> => {
+  bumpAuthEpoch();
+  await clearTokens();
+  unauthorizedHandler?.();
+  throw new ApiError('Sesión expirada. Iniciá sesión nuevamente.', 401);
+};
 
 type RequestMode = 'standard' | 'direct';
 
@@ -140,12 +180,162 @@ const toFriendlyError = (error: unknown): Error => {
   return new ApiError('Error inesperado al consumir la API.');
 };
 
-const getDefaultHeaders = (baseUrl: string): Record<string, string> => {
+const buildHeaders = (
+  extraHeaders?: HeadersInit,
+  includeJsonContentType = true,
+  includeAuth = true,
+): Record<string, string> => {
   const headers: Record<string, string> = {};
-  if (typeof __DEV__ !== 'undefined' && __DEV__ && /\bngrok\b/i.test(baseUrl)) {
-    headers['ngrok-skip-browser-warning'] = 'true';
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (extraHeaders && !Array.isArray(extraHeaders) && !(extraHeaders instanceof Headers)) {
+    Object.assign(headers, extraHeaders);
+  }
+  if (includeAuth) {
+    const token = getAccessToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
   }
   return headers;
+};
+
+const executeRefresh = async (): Promise<AuthTokensResponse> => {
+  const epochBefore = getAuthEpoch();
+  const storedRefresh = await getRefreshToken();
+
+  if (getAuthEpoch() !== epochBefore) {
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
+  if (!storedRefresh) {
+    return notifySessionExpired();
+  }
+
+  const baseUrl = getApiBaseUrl();
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: storedRefresh }),
+    });
+  } catch (err) {
+    throw new NetworkError(
+      'No se pudo conectar con el servidor. Verifica tu conexión de red.',
+      err,
+    );
+  }
+
+  const jsonBody = await parseJsonBody(response);
+
+  // M3: Never clear a newer session's tokens if logout or account switch occurred mid-refresh
+  if (getAuthEpoch() !== epochBefore) {
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
+  if (!response.ok) {
+    if (REFRESH_CLEAR_STATUSES.has(response.status)) {
+      return notifySessionExpired();
+    }
+    const payload = (jsonBody ?? {}) as ApiErrorResponse;
+    const message =
+      typeof payload.error === 'string' ? payload.error : `Error HTTP ${response.status}`;
+    throw new ApiError(message, response.status);
+  }
+
+  const payload = (jsonBody ?? {}) as ApiSuccessResponse<AuthTokensResponse>;
+  if (
+    !payload ||
+    !('data' in payload) ||
+    !payload.data?.access_token ||
+    !payload.data?.refresh_token
+  ) {
+    throw new ParsingError('La respuesta de refresco no incluye los tokens esperados.');
+  }
+
+  await setRefreshToken(payload.data.refresh_token);
+
+  if (getAuthEpoch() !== epochBefore) {
+    await clearTokens();
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
+  setAccessToken(payload.data.access_token);
+  return payload.data;
+};
+
+export const refreshAccessTokenSingleFlight = async (): Promise<AuthTokensResponse> => {
+  if (!refreshInFlight) {
+    refreshInFlight = executeRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+};
+
+const rawFetch = async (
+  path: string,
+  options: RequestInit,
+  includeJsonContentType: boolean,
+  includeAuth: boolean,
+): Promise<Response> => {
+  const baseUrl = getApiBaseUrl();
+  try {
+    return await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers: buildHeaders(options.headers, includeJsonContentType, includeAuth),
+    });
+  } catch (err) {
+    throw new NetworkError(
+      'No se pudo conectar con el servidor. Verifica tu conexión de red.',
+      err,
+    );
+  }
+};
+
+const authorizedFetch = async (
+  path: string,
+  options: RequestInit,
+  includeJsonContentType = true,
+  retried = false,
+): Promise<Response> => {
+  const isPublicAuth = PUBLIC_AUTH_PATHS.has(path.split('?')[0]);
+  const usedAccessToken = getAccessToken();
+  const epochAtStart = getAuthEpoch();
+
+  const response = await rawFetch(path, options, includeJsonContentType, !isPublicAuth);
+
+  if (response.status !== 401 || isPublicAuth) {
+    return response;
+  }
+
+  if (retried) {
+    if (getAuthEpoch() === epochAtStart) {
+      return notifySessionExpired();
+    }
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
+  // I1: If another request already refreshed the access token while this call was in flight,
+  // retry directly with the new token without triggering a second /auth/refresh.
+  const currentAccessToken = getAccessToken();
+  if (
+    getAuthEpoch() === epochAtStart &&
+    currentAccessToken &&
+    currentAccessToken !== usedAccessToken
+  ) {
+    return authorizedFetch(path, options, includeJsonContentType, true);
+  }
+
+  await refreshAccessTokenSingleFlight();
+
+  if (getAuthEpoch() !== epochAtStart) {
+    throw new ApiError('Sesión cerrada.', 401);
+  }
+
+  return authorizedFetch(path, options, includeJsonContentType, true);
 };
 
 const buildQueryString = (query?: GetGastosFiltros | GetIngresosFiltros): string => {
@@ -180,23 +370,7 @@ const request = async <T>(
   options: RequestInit,
   mode: RequestMode = 'standard',
 ): Promise<T> => {
-  const baseUrl = getApiBaseUrl();
-  let response: Response;
-  try {
-    response = await fetch(`${baseUrl}${path}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...getDefaultHeaders(baseUrl),
-        ...(options.headers ?? {}),
-      },
-    });
-  } catch (err) {
-    throw new NetworkError(
-      'No se pudo conectar con el servidor. Verifica tu conexión de red.',
-      err,
-    );
-  }
+  const response = await authorizedFetch(path, options, true);
 
   const jsonBody = await parseJsonBody(response);
 
@@ -544,13 +718,77 @@ export const api = {
     }
   },
 
+  async register(input: RegisterInput): Promise<AuthSessionResponse> {
+    try {
+      return await request<AuthSessionResponse>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async login(input: LoginInput): Promise<AuthSessionResponse> {
+    try {
+      return await request<AuthSessionResponse>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async refresh(refreshToken: string): Promise<AuthTokensResponse> {
+    try {
+      return await request<AuthTokensResponse>('/auth/refresh', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async logout(refreshToken: string): Promise<void> {
+    try {
+      await request<{ ok: boolean }>('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async logoutAll(accessTokenOverride?: string): Promise<void> {
+    try {
+      const headers: Record<string, string> = {};
+      if (accessTokenOverride) {
+        headers.Authorization = `Bearer ${accessTokenOverride}`;
+      }
+      await request<{ ok: boolean }>('/auth/logout-all', { method: 'POST', headers });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
+  async getMe(): Promise<UsuarioPublico> {
+    try {
+      return await request<UsuarioPublico>('/auth/me', { method: 'GET' });
+    } catch (error) {
+      throw toFriendlyError(error);
+    }
+  },
+
   async exportarPeriodoExcel(periodoId: number): Promise<string> {
     try {
-      const baseUrl = getApiBaseUrl();
-      const response = await fetch(`${baseUrl}/transacciones/exportar?periodo_id=${periodoId}`, {
-        method: 'GET',
-        headers: getDefaultHeaders(baseUrl),
-      });
+      const response = await authorizedFetch(
+        `/transacciones/exportar?periodo_id=${periodoId}`,
+        { method: 'GET' },
+        false,
+      );
 
       if (!response.ok) {
         let errMsg = `Error HTTP ${response.status}`;

@@ -15,6 +15,7 @@ import {
   ResumenComparativa,
 } from '../types/finance';
 import { api } from '../services/api';
+import { getAuthEpoch } from '../services/tokenStorage';
 
 export interface Balance {
   total: number;
@@ -166,7 +167,21 @@ interface FinanceState {
   addTransaccion: (tipo: TipoTransaccion, data: AddTransaccionData) => Promise<void>;
   updateTransaccion: (id: string, updates: UpdateTransaccionPayload) => Promise<void>;
   deleteTransaccion: (id: string) => Promise<void>;
+  reset: () => void;
 }
+
+export const INITIAL_FINANCE_STATE = {
+  transacciones: [] as Transaccion[],
+  categorias: [] as Categoria[],
+  balance: { total: 0, ingresos: 0, egresos: 0, ahorros: 0 } as Balance,
+  periodo: null as Periodo | null,
+  periodos: [] as Periodo[],
+  isLoading: false,
+  error: null as Error | null,
+  comparativa: null as ResumenComparativa | null,
+  resumen: null as Resumen | null,
+  categoriaFrecuencia: {} as Record<string, number>,
+};
 
 const formatPeriodStartDate = (periodo: Periodo): string => {
   const month = String(periodo.mes).padStart(2, '0');
@@ -174,24 +189,30 @@ const formatPeriodStartDate = (periodo: Periodo): string => {
 };
 
 export const useFinanceStore = create<FinanceState>((set, get) => ({
-  transacciones: [],
-  categorias: [],
-  balance: { total: 0, ingresos: 0, egresos: 0, ahorros: 0 },
-  periodo: null,
-  periodos: [],
-  isLoading: false,
-  error: null,
-  comparativa: null,
-  resumen: null,
-  categoriaFrecuencia: {},
+  ...INITIAL_FINANCE_STATE,
+
+  reset: () => {
+    set({
+      ...INITIAL_FINANCE_STATE,
+      transacciones: [],
+      categorias: [],
+      periodos: [],
+      balance: { ...INITIAL_FINANCE_STATE.balance },
+      categoriaFrecuencia: {},
+    });
+  },
 
   fetchDatos: async (periodoId?: number) => {
+    const epochBefore = getAuthEpoch();
     set({ isLoading: true, error: null });
     try {
       const [periodosList, categoriasList] = await Promise.all([
         api.getPeriodos(),
         api.getCategorias().catch(() => get().categorias),
       ]);
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
 
       let currentPeriod: Periodo;
       if (periodoId && periodoId > 0) {
@@ -200,16 +221,26 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       } else {
         currentPeriod = await api.getPeriodoActual();
       }
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
 
       const activePeriodId = currentPeriod.id;
 
       // Fetch summary and data
       const resumenData = await api.getResumen(activePeriodId);
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
+
       let comparativaData: ResumenComparativa | null = null;
       try {
         comparativaData = await api.getComparativa(activePeriodId);
       } catch (err) {
         console.warn('Failed to fetch comparativa inside fetchDatos:', err);
+      }
+      if (getAuthEpoch() !== epochBefore) {
+        return;
       }
 
       const [gastosData, ahorrosData, ingresosData] = await Promise.all([
@@ -217,6 +248,9 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         api.getAhorros(),
         api.getIngresos({ periodo_id: activePeriodId }),
       ]);
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
 
       const tipoCambio = currentPeriod.tipo_cambio_usd ?? 1;
       const totalAhorradoArs =
@@ -280,6 +314,10 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         ...transaccionesAhorros,
       ];
 
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
+
       set({
         periodo: currentPeriod,
         periodos: periodosList,
@@ -298,6 +336,9 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         error: null,
       });
     } catch (err) {
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
       set({
         isLoading: false,
         error: err instanceof Error ? err : new Error('Error al cargar datos.'),
@@ -306,8 +347,12 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   fetchComparativa: async (periodoId: number) => {
+    const epochBefore = getAuthEpoch();
     try {
       const comparativaData = await api.getComparativa(periodoId);
+      if (getAuthEpoch() !== epochBefore) {
+        return;
+      }
       set({ comparativa: comparativaData });
     } catch (err) {
       console.warn('Failed to fetch comparativa:', err);
@@ -315,6 +360,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   addTransaccion: async (tipo: TipoTransaccion, data: AddTransaccionData) => {
+    const epochBefore = getAuthEpoch();
     const currentPeriodId = get().periodo?.id;
     if (!currentPeriodId) throw new Error('No hay un período activo configurado.');
 
@@ -326,11 +372,16 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       await api.crearIngreso({ ...(data as AddIngresoData), periodo_id: currentPeriodId });
     }
 
+    if (getAuthEpoch() !== epochBefore) {
+      return;
+    }
+
     // Reload from API to maintain synchronization
     await get().fetchDatos(currentPeriodId);
   },
 
   deleteTransaccion: async (id: string) => {
+    const epochBefore = getAuthEpoch();
     const { dbId, tipo } = parseUiId(id);
 
     if (tipo === 'virtual_inicial') {
@@ -345,6 +396,10 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       await api.eliminarIngreso(dbId);
     }
 
+    if (getAuthEpoch() !== epochBefore) {
+      return;
+    }
+
     // Reload from API to maintain synchronization
     const currentPeriodId = get().periodo?.id;
     if (currentPeriodId) {
@@ -353,6 +408,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   updateTransaccion: async (id: string, updates: UpdateTransaccionPayload) => {
+    const epochBefore = getAuthEpoch();
     const { dbId, tipo: oldTipo } = parseUiId(id);
     const currentPeriodId = get().periodo?.id;
 
@@ -412,6 +468,10 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       } else if (updates.tipo === 'ingreso') {
         await api.actualizarIngreso(dbId, updates.data);
       }
+    }
+
+    if (getAuthEpoch() !== epochBefore) {
+      return;
     }
 
     // Reload from API to maintain synchronization

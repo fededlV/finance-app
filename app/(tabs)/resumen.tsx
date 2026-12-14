@@ -4,10 +4,8 @@
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Pressable, Alert } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import { PolarChart, Pie, CartesianChart, Bar } from 'victory-native';
 import {
@@ -19,6 +17,7 @@ import { getDatosMesAnterior } from '../../src/mocks/data';
 import ComparacionMensualCard from '../../src/components/features/ComparacionMensualCard';
 import { api } from '../../src/services/api';
 import { formatMoney } from '../../src/utils/currency';
+import { exportXlsxBase64, notifyMessage } from '../../src/utils/platform';
 import { Ahorro } from '../../src/types/finance';
 
 export default function ResumenScreen() {
@@ -38,36 +37,19 @@ export default function ResumenScreen() {
 
   const handleExportExcel = async () => {
     if (!periodo?.id) {
-      Alert.alert('Error', 'No hay un período activo para exportar.');
+      notifyMessage('Error', 'No hay un período activo para exportar.');
       return;
     }
 
     try {
       setExporting(true);
       const base64Data = await api.exportarPeriodoExcel(periodo.id);
-
-      const filename = `Resumen_Periodo_${periodo.id}.xlsx`;
-      const fileUri = `${FileSystem.documentDirectory}${filename}`;
-
-      await FileSystem.writeAsStringAsync(fileUri, base64Data, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-
-      const isSharingAvailable = await Sharing.isAvailableAsync();
-      if (isSharingAvailable) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          dialogTitle: 'Exportar Resumen del Periodo',
-          UTI: 'com.microsoft.excel.xls',
-        });
-      } else {
-        Alert.alert('Error', 'La función de compartir no está disponible en este dispositivo.');
-      }
+      await exportXlsxBase64(base64Data, `Resumen_Periodo_${periodo.id}.xlsx`);
     } catch (error) {
       console.error('Error al exportar Excel:', error);
       const errMsg =
         error instanceof Error ? error.message : 'No se pudo exportar el archivo Excel.';
-      Alert.alert('Error', errMsg);
+      notifyMessage('Error', errMsg);
     } finally {
       setExporting(false);
     }
