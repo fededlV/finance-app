@@ -365,6 +365,17 @@ const parseJsonBody = async (response: Response): Promise<unknown> => {
   }
 };
 
+const ensureOk = async <T>(response: Response): Promise<T | undefined> => {
+  const jsonBody = await parseJsonBody(response);
+  if (!response.ok) {
+    const payload = (jsonBody ?? {}) as ApiErrorResponse;
+    const message =
+      typeof payload.error === 'string' ? payload.error : `Error HTTP ${response.status}`;
+    throw new ApiRequestError(message, response.status, payload.details);
+  }
+  return (jsonBody as ApiSuccessResponse<T> | null)?.data;
+};
+
 const request = async <T>(
   path: string,
   options: RequestInit,
@@ -762,13 +773,51 @@ export const api = {
     }
   },
 
-  async logoutAll(accessTokenOverride?: string): Promise<void> {
+  /**
+   * Revokes every session of the user with credentials captured before the local logout.
+   * Runs outside the shared 401/refresh pipeline: it never touches stored tokens and never
+   * triggers the session-expired handler. If the access token was rejected (e.g. expired),
+   * it refreshes once with the captured refresh token and retries.
+   */
+  async logoutAll(credentials: {
+    accessToken: string | null;
+    refreshToken: string | null;
+  }): Promise<void> {
+    const postLogoutAll = (accessToken: string) =>
+      rawFetch(
+        '/auth/logout-all',
+        { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } },
+        true,
+        false,
+      );
+
     try {
-      const headers: Record<string, string> = {};
-      if (accessTokenOverride) {
-        headers.Authorization = `Bearer ${accessTokenOverride}`;
+      let accessToken = credentials.accessToken;
+      if (accessToken) {
+        const response = await postLogoutAll(accessToken);
+        if (response.status !== 401) {
+          await ensureOk(response);
+          return;
+        }
       }
-      await request<{ ok: boolean }>('/auth/logout-all', { method: 'POST', headers });
+
+      if (!credentials.refreshToken) {
+        throw new ApiError('Sesión expirada. Iniciá sesión nuevamente.', 401);
+      }
+
+      const refreshResponse = await rawFetch(
+        '/auth/refresh',
+        { method: 'POST', body: JSON.stringify({ refresh_token: credentials.refreshToken }) },
+        true,
+        false,
+      );
+      const refreshed = await ensureOk<AuthTokensResponse>(refreshResponse);
+      accessToken = refreshed?.access_token ?? null;
+      if (!accessToken) {
+        throw new ParsingError('La respuesta de refresco no incluye los tokens esperados.');
+      }
+
+      await ensureOk(await postLogoutAll(accessToken));
     } catch (error) {
       throw toFriendlyError(error);
     }

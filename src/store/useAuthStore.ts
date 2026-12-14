@@ -162,15 +162,20 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logoutAll: async () => {
-    const previousAccessToken = getAccessToken();
+    // Capture credentials before the local wipe so the remote revoke can still
+    // authenticate (refreshing once if the access token has expired).
+    const credentials = {
+      accessToken: getAccessToken(),
+      refreshToken: await getRefreshToken(),
+    };
     bumpAuthEpoch();
     await clearTokens();
     useFinanceStore.getState().reset();
     set({ status: 'unauthenticated', user: null, error: null, submitting: false });
 
-    if (previousAccessToken) {
+    if (credentials.accessToken || credentials.refreshToken) {
       try {
-        await api.logoutAll(previousAccessToken);
+        await api.logoutAll(credentials);
       } catch {
         // Best-effort remote revoke-all
       }
