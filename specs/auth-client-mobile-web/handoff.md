@@ -53,6 +53,7 @@
   - **M1:** Added `authEpoch` checks after every `await` inside `fetchDatos` so logout never fires unauthenticated follow-up calls.
   - **M2:** Updated `logoutAll()` to capture `accessToken`, call `bumpAuthEpoch()` + `clearTokens()` + `reset()` immediately, and fire remote `POST /auth/logout-all` best-effort afterward.
   - **M3:** Added `authEpoch` checks in `executeRefresh` before calling `notifySessionExpired()` on empty-token / `400`/`401`/`403` branches and after `setRefreshToken`, preventing a stale refresh failure from wiping a newly logged-in user's session.
+  - Pre-PR gate re-run on `6245146` (cold Jest cache, as in CI) surfaced a flaky `5000 ms` timeout on the first `render()` of `tests/auth-screens.test.tsx` / `tests/auth-guard.test.tsx` (cold transform cost, not logic). Fixed by setting `testTimeout: 20000` in `jest.config.js`; full gate re-run twice with `jest --clearCache` → PASS (11 suites / 52 tests).
   - Strengthened `tests/api-auth-refresh.test.ts` (strict `Bearer fresh-jwt` retry check, `400`/`403`/`500` refresh responses, M3 cross-user refresh-fail protection) and `tests/useAuthStore.test.ts` (M1 `fetchDatos` success-path abort check).
 
 ## Delegation Sessions
