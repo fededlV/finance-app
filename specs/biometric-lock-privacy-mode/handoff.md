@@ -45,12 +45,16 @@ Full report: [reviews/t0-spec-challenge-round2.md](./reviews/t0-spec-challenge-r
 - **T2b — Done (`2026-12-16`):** RED observed (16 failing cases), then GREEN. `make fmt && make lint && make test && make build` exit `0` (114 tests, no new `oxlint` warnings). Removing the reset from any of the seven paths, or awaiting before the status change, fails the suite.
 - **T3 — Done (`2026-12-17`):** RED observed (17 failing cases), then GREEN. `make fmt && make lint && make test && make build` exit `0` (131 tests, no new `oxlint` warnings). Bundle isolation gate passes: both positive controls match and the Web bundle has no native biometric or SecureStore code. 18 of 19 deliberate faults fail the suite; the survivor (re-running the prompt effect when `isPrompting` changes) did not start a second prompt in the test, while an explicit auto-retry is caught. Real Back, keyboard, app-switcher, and flash behavior still needs the device check (spec §4).
 - **T4 — Done (`2026-12-17`):** RED observed (missing module), then GREEN. `make fmt && make lint && make test` exit `0` (146 tests, no new `oxlint` warnings); `make build` and the bundle isolation gate also pass. The S9 grep lists only `MoneyText.tsx` and `editar-transaccion.tsx`. All 13 deliberate faults fail the suite. In `resumen.tsx` the budget amounts are now sibling `MoneyText` elements instead of nested `Text`, so each one exposes its own accessibility label. The slice exceeds 400 changed lines with tests, so it needs two commits.
-- **Next:** T5.
+- **T5 — Built and reviewed (`2026-12-17`), device check pending:** RED observed (17 failing cases), then GREEN. `make fmt && make lint && make test && make scan && make build` exit `0` (166 tests, no new `oxlint` warnings); the bundle isolation gate passes. All 14 deliberate faults fail the suite. The section lives in `src/components/features/SecuritySettings.tsx`, rendered by `configuracion.tsx`.
+- **Final review (`2026-12-17`):** Gemini `REVIEW_VERDICT: PASS` (S1–S10, 0 blocking, 1 observation). The observation was confirmed and fixed test-first: disabling the lock while the app went to background could lock it on return, against S6. `onAppStateChange` now checks `biometricLockEnabled`. All gates pass again (167 tests). The fix was made after the verdict and has not been re-reviewed.
+- **Next:** human device check (spec §4).
 
 ## Delegation Sessions
 - `2026-12-14` — T0 Round 1: `ai-delegate gemini --prompt-id architect/spec-challenge --spec biometric-lock-privacy-mode --task T0 --tier 3` (`agy --mode plan`, `command(*)` denied; no session ID emitted). Verdict: NOT READY.
 - `2026-12-16` — T0 Round 2: same command; session `79c07dd5-f045-47e0-9029-0c94113d2c70`. Verdict: READY (0 Blocking).
+- `2026-12-17` — T5 final review: `ai-delegate gemini --prompt-id reviewer/adversarial-diff-review --task T5 --tier 3`; session `0730269c-3b54-4704-90ee-643f8bd28a5c`. Verdict: PASS.
 
 ## Prompt Versions
 - `architect/spec-challenge` — resolved via `ai-workflow prompts resolve` on `2026-12-14` (library HEAD; no explicit version tag emitted).
 - `architect/spec-challenge@v3` — T0 Round 2, `2026-12-16`.
+- `reviewer/adversarial-diff-review@v3` — T5 final review, `2026-12-17`.

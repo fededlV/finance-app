@@ -29,7 +29,7 @@
 
 | Area | Documented Behavior | Actual Code Behavior (`file:line`) | Risk |
 | :--- | :--- | :--- | :--- |
-| Security & Auth | — (not documented) | No auth headers, no biometric lock, no `expo-secure-store`, no privacy mode. `.env.development` and `.env.production` are tracked in Git. | **Partial — P1.2 Resolved** (Auth client, `expo-secure-store`/web `sessionStorage`, `.env.*` untracked; biometrics & privacy mode tracked in P1.3) |
+| Security & Auth | — (not documented) | No auth headers, no biometric lock, no `expo-secure-store`, no privacy mode. `.env.development` and `.env.production` are tracked in Git. | **Resolved — P1.2 + P1.3** (Auth client, `expo-secure-store`/web `sessionStorage`, `.env.*` untracked; opt-in biometric lock on iOS/Android and Privacy Mode on all platforms, see ADR 0002) |
 | Non-atomic type change | Unified edit form (`README.md:58`) | Changing a transaction's `tipo` executes `DELETE` followed by `POST` (`src/store/useFinanceStore.ts:291-313`). If `POST` fails, the original record is permanently lost. | **High** |
 | Fake period fallback | — | `normalizePeriodo` (`src/services/api.ts:210-218`) and `fetchDatos` (`src/store/useFinanceStore.ts:111-124`) synthesize a fake period `id: 0` on missing/404 responses. | **Med** |
 | Hardcoded categories | Dynamic backend categories | Category IDs are hardcoded in `getCategoriaIdByKey` / `getCategoriaKeyById` (`src/store/useFinanceStore.ts:38-63`), skipping ID `6` and ignoring `GET /categorias`. | **Med** |
