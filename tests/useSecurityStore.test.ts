@@ -1,0 +1,221 @@
+import { Platform } from 'react-native';
+import { promptBiometric } from '../src/services/biometrics';
+import * as preferences from '../src/services/preferencesStore';
+import { LOCK_GRACE_MS, useSecurityStore } from '../src/store/useSecurityStore';
+
+jest.mock('../src/services/biometrics', () => ({ promptBiometric: jest.fn() }));
+jest.mock('../src/services/preferencesStore', () => ({
+  getBiometricLockEnabled: jest.fn(),
+  setBiometricLockEnabled: jest.fn(),
+  getPrivacyMode: jest.fn(),
+}));
+
+const prompt = jest.mocked(promptBiometric);
+const getLock = jest.mocked(preferences.getBiometricLockEnabled);
+const setLock = jest.mocked(preferences.setBiometricLockEnabled);
+const getPrivacy = jest.mocked(preferences.getPrivacyMode);
+
+const initialState = useSecurityStore.getInitialState();
+const originalOS = Platform.OS;
+const store = () => useSecurityStore.getState();
+
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+};
+
+let stored: { lock: boolean; privacy: boolean };
+
+beforeEach(async () => {
+  stored = { lock: false, privacy: false };
+  prompt.mockReset().mockResolvedValue(true);
+  getLock.mockReset().mockImplementation(async () => stored.lock);
+  getPrivacy.mockReset().mockImplementation(async () => stored.privacy);
+  setLock.mockReset().mockImplementation(async (v) => {
+    stored.lock = v;
+  });
+  await store().resetSessionScoped();
+  useSecurityStore.setState(initialState, true);
+  jest.clearAllMocks();
+});
+
+afterEach(() => {
+  Platform.OS = originalOS;
+});
+
+describe('hydratePreferences', () => {
+  it.each([true, false])('applies lock=%s in one update', async (lock) => {
+    stored = { lock, privacy: true };
+    const updates = jest.fn();
+    const unsubscribe = useSecurityStore.subscribe(updates);
+    await Promise.all([store().hydratePreferences(), store().hydratePreferences()]);
+    unsubscribe();
+
+    expect(updates).toHaveBeenCalledTimes(1);
+    expect(getLock).toHaveBeenCalledTimes(1);
+    expect(store()).toMatchObject({
+      preferencesHydrated: true,
+      biometricLockEnabled: lock,
+      isLocked: lock,
+      privacyMode: true,
+    });
+  });
+
+  it('drops the lock when the session is reset while reading (S7)', async () => {
+    const read = deferred<boolean>();
+    getLock.mockReturnValueOnce(read.promise);
+    stored.privacy = true;
+    const hydration = store().hydratePreferences();
+    await store().resetSessionScoped();
+    read.resolve(true);
+    await hydration;
+    expect(store()).toMatchObject({
+      preferencesHydrated: true,
+      biometricLockEnabled: false,
+      isLocked: false,
+      privacyMode: true,
+    });
+  });
+});
+
+describe('unlock (S5)', () => {
+  beforeEach(() => useSecurityStore.setState({ biometricLockEnabled: true, isLocked: true }));
+
+  it('shares one prompt between concurrent calls', async () => {
+    await expect(Promise.all([store().unlock(), store().unlock()])).resolves.toEqual([true, true]);
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(store().isLocked).toBe(false);
+  });
+
+  it('stays locked after a failure and can retry', async () => {
+    prompt.mockResolvedValueOnce(false);
+    const attempt = store().unlock();
+    expect(store().isPrompting).toBe(true);
+    await expect(attempt).resolves.toBe(false);
+    expect(store()).toMatchObject({ isLocked: true, isPrompting: false });
+
+    await expect(store().unlock()).resolves.toBe(true);
+    expect(prompt).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not unlock a later session with a stale prompt', async () => {
+    const stale = deferred<boolean>();
+    prompt.mockReturnValueOnce(stale.promise);
+    const attempt = store().unlock();
+    await store().resetSessionScoped();
+    useSecurityStore.setState({ biometricLockEnabled: true, isLocked: true, isPrompting: true });
+    stale.resolve(true);
+    await expect(attempt).resolves.toBe(false);
+    expect(store()).toMatchObject({ isLocked: true, isPrompting: true });
+  });
+});
+
+describe('background grace (S6)', () => {
+  const T = 1_000_000;
+  type Step = ['active' | 'background' | 'inactive', number];
+
+  it.each<{ name: string; steps: Step[]; locked: boolean }>([
+    {
+      name: 'under the grace period',
+      steps: [
+        ['background', 0],
+        ['active', 29_999],
+      ],
+      locked: false,
+    },
+    {
+      name: 'at the grace period',
+      steps: [
+        ['background', 0],
+        ['active', LOCK_GRACE_MS],
+      ],
+      locked: true,
+    },
+    {
+      name: 'inactive after an earlier return',
+      steps: [
+        ['background', 0],
+        ['active', 10_000],
+        ['inactive', 20_000],
+        ['active', 60_000],
+      ],
+      locked: false,
+    },
+    {
+      name: 'repeated background events',
+      steps: [
+        ['background', 0],
+        ['background', 20_000],
+        ['active', 30_000],
+      ],
+      locked: true,
+    },
+    {
+      name: 'clock moved backwards',
+      steps: [
+        ['background', 0],
+        ['active', -1],
+      ],
+      locked: true,
+    },
+  ])('$name -> locked=$locked', ({ steps, locked }) => {
+    useSecurityStore.setState({ biometricLockEnabled: true });
+    steps.forEach(([next, offset]) => store().onAppStateChange(next, T + offset));
+    expect(store()).toMatchObject({ isLocked: locked, backgroundedAt: null, appState: 'active' });
+  });
+
+  it.each([
+    { name: 'lock disabled', state: { biometricLockEnabled: false } },
+    { name: 'prompt open', state: { biometricLockEnabled: true, isPrompting: true } },
+  ])('never locks with $name', ({ state }) => {
+    useSecurityStore.setState(state);
+    store().onAppStateChange('background', T);
+    expect(store().appState).toBe('background');
+    store().onAppStateChange('active', T + 60_000);
+    expect(store().isLocked).toBe(false);
+  });
+});
+
+describe('resetSessionScoped (S7)', () => {
+  it('clears state synchronously, keeps privacy mode, and survives a failed delete', async () => {
+    useSecurityStore.setState({
+      preferencesHydrated: true,
+      biometricLockEnabled: true,
+      isLocked: true,
+      privacyMode: true,
+      backgroundedAt: 1,
+      isPrompting: true,
+    });
+    setLock.mockRejectedValueOnce(new Error('delete failed'));
+    const reset = store().resetSessionScoped();
+    expect(store()).toMatchObject({
+      preferencesHydrated: true,
+      biometricLockEnabled: false,
+      isLocked: false,
+      privacyMode: true,
+      backgroundedAt: null,
+      isPrompting: false,
+    });
+    await expect(reset).resolves.toBeUndefined();
+    expect(setLock).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('Web guard (S8)', () => {
+  it('never enables or locks, even when storage says so', async () => {
+    Platform.OS = 'web';
+    stored = { lock: true, privacy: true };
+    await store().hydratePreferences();
+    store().onAppStateChange('background', 0);
+    store().onAppStateChange('active', 60_000);
+    expect(store()).toMatchObject({
+      biometricLockEnabled: false,
+      isLocked: false,
+      privacyMode: true,
+    });
+    expect(prompt).not.toHaveBeenCalled();
+  });
+});
