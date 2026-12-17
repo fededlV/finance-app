@@ -8,16 +8,19 @@ jest.mock('../src/services/preferencesStore', () => ({
   getBiometricLockEnabled: jest.fn(),
   setBiometricLockEnabled: jest.fn(),
   getPrivacyMode: jest.fn(),
+  setPrivacyMode: jest.fn(),
 }));
 
 const prompt = jest.mocked(promptBiometric);
 const getLock = jest.mocked(preferences.getBiometricLockEnabled);
 const setLock = jest.mocked(preferences.setBiometricLockEnabled);
 const getPrivacy = jest.mocked(preferences.getPrivacyMode);
+const setPrivacy = jest.mocked(preferences.setPrivacyMode);
 
 const initialState = useSecurityStore.getInitialState();
 const originalOS = Platform.OS;
 const store = () => useSecurityStore.getState();
+const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void;
@@ -36,6 +39,9 @@ beforeEach(async () => {
   getPrivacy.mockReset().mockImplementation(async () => stored.privacy);
   setLock.mockReset().mockImplementation(async (v) => {
     stored.lock = v;
+  });
+  setPrivacy.mockReset().mockImplementation(async (v) => {
+    stored.privacy = v;
   });
   await store().resetSessionScoped();
   useSecurityStore.setState(initialState, true);
@@ -78,6 +84,64 @@ describe('hydratePreferences', () => {
       isLocked: false,
       privacyMode: true,
     });
+  });
+});
+
+describe('enable and disable (S3)', () => {
+  it.each([
+    { name: 'prompt rejected', ok: false, writeFails: false, result: 'denied' },
+    { name: 'write failure', ok: true, writeFails: true, result: 'error' },
+    { name: 'success', ok: true, writeFails: false, result: 'enabled' },
+  ])('$name returns $result', async ({ ok, writeFails, result }) => {
+    prompt.mockResolvedValueOnce(ok);
+    if (writeFails) setLock.mockRejectedValueOnce(new Error('write failed'));
+    await expect(store().enableBiometricLock()).resolves.toBe(result);
+
+    const enabled = result === 'enabled';
+    expect(store()).toMatchObject({
+      biometricLockEnabled: enabled,
+      isLocked: false,
+      isPrompting: false,
+    });
+    expect(stored.lock).toBe(enabled);
+    if (!ok) expect(setLock).not.toHaveBeenCalled();
+  });
+
+  it('prompts once for concurrent calls', async () => {
+    await Promise.all([store().enableBiometricLock(), store().enableBiometricLock()]);
+    expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['prompt', 'write'])('stays off when reset during the %s (S7)', async (stage) => {
+    const pending = deferred<void>();
+    if (stage === 'prompt') {
+      prompt.mockReturnValueOnce(pending.promise.then(() => true));
+    } else {
+      setLock.mockImplementationOnce(async (v) => {
+        await pending.promise;
+        stored.lock = v;
+      });
+    }
+    const enabling = store().enableBiometricLock();
+    await flush();
+    const reset = store().resetSessionScoped();
+    pending.resolve();
+
+    await expect(enabling).resolves.toBe('denied');
+    await reset;
+    expect(store().biometricLockEnabled).toBe(false);
+    expect(stored.lock).toBe(false);
+  });
+
+  it('disables, and stays enabled when the delete fails', async () => {
+    await store().enableBiometricLock();
+    setLock.mockRejectedValueOnce(new Error('delete failed'));
+    await expect(store().disableBiometricLock()).resolves.toBe('error');
+    expect(store().biometricLockEnabled).toBe(true);
+
+    await expect(store().disableBiometricLock()).resolves.toBe('disabled');
+    expect(store().biometricLockEnabled).toBe(false);
+    expect(stored.lock).toBe(false);
   });
 });
 
@@ -204,11 +268,36 @@ describe('resetSessionScoped (S7)', () => {
   });
 });
 
+describe('togglePrivacyMode', () => {
+  it('stores the last value when toggled quickly', async () => {
+    const slow = deferred<void>();
+    setPrivacy.mockImplementationOnce(async (v) => {
+      await slow.promise;
+      stored.privacy = v;
+    });
+    store().togglePrivacyMode();
+    expect(store().privacyMode).toBe(true);
+    store().togglePrivacyMode();
+    slow.resolve();
+    await flush();
+    expect(store().privacyMode).toBe(false);
+    expect(stored.privacy).toBe(false);
+  });
+
+  it('keeps the in-memory value when persisting fails', async () => {
+    setPrivacy.mockRejectedValueOnce(new Error('write failed'));
+    store().togglePrivacyMode();
+    await flush();
+    expect(store().privacyMode).toBe(true);
+  });
+});
+
 describe('Web guard (S8)', () => {
   it('never enables or locks, even when storage says so', async () => {
     Platform.OS = 'web';
     stored = { lock: true, privacy: true };
     await store().hydratePreferences();
+    await expect(store().enableBiometricLock()).resolves.toBe('denied');
     store().onAppStateChange('background', 0);
     store().onAppStateChange('active', 60_000);
     expect(store()).toMatchObject({

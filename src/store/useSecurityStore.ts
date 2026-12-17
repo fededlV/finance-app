@@ -5,11 +5,15 @@ import {
   getBiometricLockEnabled,
   getPrivacyMode,
   setBiometricLockEnabled,
+  setPrivacyMode,
 } from '../services/preferencesStore';
 
 // useAuthStore imports this store; importing it back would create a cycle.
 
 export const LOCK_GRACE_MS = 30_000;
+
+export type EnableLockResult = 'enabled' | 'denied' | 'error';
+export type DisableLockResult = 'disabled' | 'error';
 
 interface SecurityState {
   preferencesHydrated: boolean;
@@ -21,7 +25,10 @@ interface SecurityState {
   appState: AppStateStatus;
 
   hydratePreferences: () => Promise<void>;
+  enableBiometricLock: () => Promise<EnableLockResult>;
+  disableBiometricLock: () => Promise<DisableLockResult>;
   unlock: () => Promise<boolean>;
+  togglePrivacyMode: () => void;
   resetSessionScoped: () => Promise<void>;
   onAppStateChange: (next: AppStateStatus, now: number) => void;
 }
@@ -36,10 +43,12 @@ const createWriteQueue = () => {
 };
 
 const enqueueLockWrite = createWriteQueue();
+const enqueuePrivacyWrite = createWriteQueue();
 
 // Incremented at every session boundary so late async results can be discarded
 let sessionGeneration = 0;
 let hydrateInFlight: Promise<void> | null = null;
+let enableInFlight: Promise<EnableLockResult> | null = null;
 let unlockInFlight: Promise<boolean> | null = null;
 
 const isWeb = (): boolean => Platform.OS === 'web';
@@ -56,6 +65,36 @@ export const useSecurityStore = create<SecurityState>((set, get) => {
         set({ isPrompting: false });
       }
     }
+  };
+
+  const runEnable = async (): Promise<EnableLockResult> => {
+    const generation = sessionGeneration;
+    if (!(await promptForSession('Confirmá tu identidad para activar el bloqueo', generation))) {
+      return 'denied';
+    }
+
+    try {
+      await enqueueLockWrite(async () => {
+        // A reset during the write queues its delete after this task
+        if (generation !== sessionGeneration) {
+          return;
+        }
+        try {
+          await setBiometricLockEnabled(true);
+        } catch (error) {
+          await setBiometricLockEnabled(false).catch(() => undefined);
+          throw error;
+        }
+      });
+    } catch {
+      return generation === sessionGeneration ? 'error' : 'denied';
+    }
+
+    if (generation !== sessionGeneration) {
+      return 'denied';
+    }
+    set({ biometricLockEnabled: true, isLocked: false });
+    return 'enabled';
   };
 
   const runUnlock = async (): Promise<boolean> => {
@@ -95,6 +134,34 @@ export const useSecurityStore = create<SecurityState>((set, get) => {
       return hydrateInFlight;
     },
 
+    enableBiometricLock: () => {
+      if (isWeb()) {
+        return Promise.resolve('denied');
+      }
+      if (!enableInFlight) {
+        const run = runEnable().finally(() => {
+          if (enableInFlight === run) {
+            enableInFlight = null;
+          }
+        });
+        enableInFlight = run;
+      }
+      return enableInFlight;
+    },
+
+    disableBiometricLock: async () => {
+      const generation = sessionGeneration;
+      try {
+        await enqueueLockWrite(() => setBiometricLockEnabled(false));
+      } catch {
+        return 'error';
+      }
+      if (generation === sessionGeneration) {
+        set({ biometricLockEnabled: false, isLocked: false });
+      }
+      return 'disabled';
+    },
+
     unlock: () => {
       if (isWeb() || !get().isLocked) {
         return Promise.resolve(true);
@@ -110,8 +177,15 @@ export const useSecurityStore = create<SecurityState>((set, get) => {
       return unlockInFlight;
     },
 
+    togglePrivacyMode: () => {
+      const privacyMode = !get().privacyMode;
+      set({ privacyMode });
+      enqueuePrivacyWrite(() => setPrivacyMode(privacyMode)).catch(() => undefined);
+    },
+
     resetSessionScoped: async () => {
       sessionGeneration += 1;
+      enableInFlight = null;
       unlockInFlight = null;
       set({
         biometricLockEnabled: false,

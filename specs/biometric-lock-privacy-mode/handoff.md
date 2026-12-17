@@ -41,7 +41,8 @@ Full report: [reviews/t0-spec-challenge-round2.md](./reviews/t0-spec-challenge-r
 
 ## Build Progress
 - **T1 — Done (`2026-12-16`):** RED observed (missing modules), then GREEN. `make fmt && make lint && make test && make scan && make build` exit `0` (72 tests, no new `oxlint` warnings, SCA `unlisted: []`); S1 plugin check exits `0`; `expo config --type introspect` shows `NSFaceIDUsageDescription`, `USE_BIOMETRIC`, and `USE_FINGERPRINT`. `expo install` resolved `~17.0.9`. The bundle isolation gate runs in T3.
-- **Next:** T2a.
+- **T2a — Done (`2026-12-16`):** RED observed (missing module), then GREEN. `make fmt && make lint && make test` exit `0` (96 tests, no new `oxlint` warnings). 222 source + 310 test lines exceed the 400-line limit, so it was committed in two parts as `tasks.md` T2a provides.
+- **Next:** T2b.
 
 ## Delegation Sessions
 - `2026-12-14` — T0 Round 1: `ai-delegate gemini --prompt-id architect/spec-challenge --spec biometric-lock-privacy-mode --task T0 --tier 3` (`agy --mode plan`, `command(*)` denied; no session ID emitted). Verdict: NOT READY.
