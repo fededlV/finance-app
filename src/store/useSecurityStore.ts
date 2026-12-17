@@ -204,7 +204,8 @@ export const useSecurityStore = create<SecurityState>((set, get) => {
 
       if (next === 'active') {
         const elapsed = backgroundedAt === null ? 0 : now - backgroundedAt;
-        const mustLock = elapsed < 0 || elapsed >= LOCK_GRACE_MS;
+        // A disable can finish while in background, after the grace period started
+        const mustLock = biometricLockEnabled && (elapsed < 0 || elapsed >= LOCK_GRACE_MS);
         set({ appState: next, backgroundedAt: null, isLocked: isLocked || mustLock });
         return;
       }

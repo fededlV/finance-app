@@ -241,6 +241,18 @@ describe('background grace (S6)', () => {
     store().onAppStateChange('active', T + 60_000);
     expect(store().isLocked).toBe(false);
   });
+
+  it('does not lock on return when a pending disable finished in background', async () => {
+    const write = deferred<void>();
+    setLock.mockReturnValueOnce(write.promise);
+    useSecurityStore.setState({ biometricLockEnabled: true });
+    const disabling = store().disableBiometricLock();
+    store().onAppStateChange('background', T);
+    write.resolve();
+    expect(await disabling).toBe('disabled');
+    store().onAppStateChange('active', T + LOCK_GRACE_MS);
+    expect(store()).toMatchObject({ isLocked: false, backgroundedAt: null });
+  });
 });
 
 describe('resetSessionScoped (S7)', () => {
