@@ -1,3 +1,4 @@
+import * as SecureStore from 'expo-secure-store';
 import { api, ApiError, NetworkError } from '../src/services/api';
 import {
   clearTokens,
@@ -8,6 +9,9 @@ import {
 } from '../src/services/tokenStorage';
 import { useAuthStore } from '../src/store/useAuthStore';
 import { INITIAL_FINANCE_STATE, useFinanceStore } from '../src/store/useFinanceStore';
+import { useSecurityStore } from '../src/store/useSecurityStore';
+
+jest.mock('expo-local-authentication', () => ({}));
 
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
@@ -28,6 +32,8 @@ const SAMPLE_USER = {
   nombre: 'Fede',
   creado_en: '2026-12-11',
 };
+
+const flushAsync = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const getFinanceDataSnapshot = () => {
   const s = useFinanceStore.getState();
@@ -52,6 +58,7 @@ describe('useAuthStore lifecycle & useFinanceStore isolation (S4)', () => {
     process.env.EXPO_PUBLIC_API_URL = 'https://api.example.com';
     global.fetch = jest.fn();
     await clearTokens();
+    await useSecurityStore.getState().resetSessionScoped();
     useFinanceStore.getState().reset();
     useAuthStore.setState({ status: 'hydrating', user: null, error: null, submitting: false });
   });
@@ -340,5 +347,137 @@ describe('useAuthStore lifecycle & useFinanceStore isolation (S4)', () => {
     getCompSpy.mockRestore();
     crearGastoSpy.mockRestore();
     fetchDatosSpy.mockRestore();
+  });
+});
+
+describe('session boundaries reset the biometric lock (P1.3 S7)', () => {
+  const LOCK_KEY = 'misfinanzas_biometric_lock';
+  const SESSION = {
+    access_token: 'jwt-next',
+    refresh_token: 'rt-next',
+    expires_in: 900,
+    usuario: SAMPLE_USER,
+  };
+  const auth = () => useAuthStore.getState();
+  const security = () => useSecurityStore.getState();
+
+  const mockDelete = jest.mocked(SecureStore.deleteItemAsync);
+  const originalDelete = mockDelete.getMockImplementation()!;
+  const originalFetch = global.fetch;
+
+  beforeEach(async () => {
+    await clearTokens();
+    await setRefreshToken('rt-prev');
+    setAccessToken('jwt-prev');
+    await SecureStore.setItemAsync(LOCK_KEY, '1');
+    useSecurityStore.setState({ biometricLockEnabled: true, isLocked: true, privacyMode: true });
+    useAuthStore.setState({ status: 'authenticated', user: SAMPLE_USER, error: null });
+    jest.spyOn(api, 'logout').mockResolvedValue(undefined as never);
+    jest.spyOn(api, 'logoutAll').mockResolvedValue(undefined as never);
+    jest.spyOn(api, 'login').mockResolvedValue(SESSION);
+    jest.spyOn(api, 'register').mockResolvedValue(SESSION);
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ data: SESSION }),
+    })) as unknown as typeof fetch;
+    jest.spyOn(api, 'getMe').mockResolvedValue(SAMPLE_USER);
+  });
+
+  afterEach(() => {
+    mockDelete.mockImplementation(originalDelete);
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  const credentials = { email: SAMPLE_USER.email, password: 'secret-123' };
+  const boundaries: Array<{ name: string; run: () => Promise<void> | void; status: string }> = [
+    { name: 'logout()', run: () => auth().logout(), status: 'unauthenticated' },
+    { name: 'logoutAll()', run: () => auth().logoutAll(), status: 'unauthenticated' },
+    {
+      name: 'handleSessionExpired()',
+      run: () => auth().handleSessionExpired(),
+      status: 'unauthenticated',
+    },
+    {
+      name: 'hydrate() without a refresh token',
+      run: async () => {
+        await clearTokens();
+        await auth().hydrate();
+      },
+      status: 'unauthenticated',
+    },
+    {
+      name: 'hydrate() with auth rejection',
+      run: async () => {
+        jest.mocked(api.getMe).mockRejectedValueOnce(new ApiError('Prohibido', 403));
+        await auth().hydrate();
+      },
+      status: 'unauthenticated',
+    },
+    { name: 'login()', run: () => auth().login(credentials), status: 'authenticated' },
+    {
+      name: 'register()',
+      run: () => auth().register({ ...credentials, nombre: 'Fede' }),
+      status: 'authenticated',
+    },
+  ];
+
+  it.each(boundaries)('$name clears the lock and keeps privacy mode', async ({ run, status }) => {
+    await run();
+    await flushAsync();
+    expect(auth().status).toBe(status);
+    expect(security()).toMatchObject({
+      biometricLockEnabled: false,
+      isLocked: false,
+      privacyMode: true,
+    });
+    await expect(SecureStore.getItemAsync(LOCK_KEY)).resolves.toBeNull();
+  });
+
+  it.each(boundaries)('$name clears the lock state when the delete fails', async ({ run }) => {
+    mockDelete.mockImplementation(async (key) => {
+      if (key === LOCK_KEY) throw new Error('Keystore failure');
+      return originalDelete(key);
+    });
+    await run();
+    await flushAsync();
+    expect(security()).toMatchObject({ biometricLockEnabled: false, isLocked: false });
+  });
+
+  it.each(boundaries.slice(0, 2))(
+    '$name never exposes an unlocked authenticated session while deleting',
+    async ({ run }) => {
+      let finishDelete!: () => void;
+      const pendingDelete = new Promise<void>((resolve) => {
+        finishDelete = resolve;
+      });
+      mockDelete.mockImplementation((key) =>
+        key === LOCK_KEY ? pendingDelete : originalDelete(key),
+      );
+
+      const running = run();
+      await flushAsync();
+      expect(security().isLocked).toBe(false);
+      expect(auth().status).toBe('unauthenticated');
+
+      finishDelete();
+      await running;
+    },
+  );
+
+  it('keeps the lock when hydrate() ends offline', async () => {
+    jest.mocked(api.getMe).mockRejectedValueOnce(new NetworkError('Sin red'));
+    await auth().hydrate();
+    expect(api.getMe).toHaveBeenCalledTimes(1);
+    expect(auth().status).toBe('offline');
+    expect(security()).toMatchObject({ biometricLockEnabled: true, isLocked: true });
+    await expect(SecureStore.getItemAsync(LOCK_KEY)).resolves.toBe('1');
+  });
+
+  it('keeps the lock when login() is rejected', async () => {
+    jest.mocked(api.login).mockRejectedValueOnce(new ApiError('Credenciales inválidas', 401));
+    await expect(auth().login(credentials)).rejects.toThrow('Credenciales inválidas');
+    expect(security()).toMatchObject({ biometricLockEnabled: true, isLocked: true });
   });
 });
