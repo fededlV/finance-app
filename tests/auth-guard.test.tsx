@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import IndexScreen from '../app/index';
 import RootLayout from '../app/_layout';
 import { useAuthStore } from '../src/store/useAuthStore';
+import { useSecurityStore } from '../src/store/useSecurityStore';
 
 const capturedProtected: Array<{ guard: boolean; screens: string[] }> = [];
 const capturedRedirects: string[] = [];
@@ -52,6 +53,12 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async () => undefined),
 }));
 
+jest.mock('expo-local-authentication', () => ({
+  authenticateAsync: jest.fn(async () => ({ success: false, error: 'user_cancel' })),
+  hasHardwareAsync: jest.fn(async () => false),
+  isEnrolledAsync: jest.fn(async () => false),
+}));
+
 describe('RootLayout Stack.Protected guard & IndexScreen redirect (S5)', () => {
   const hydrateMock = jest.fn(async () => undefined);
   const logoutMock = jest.fn(async () => undefined);
@@ -60,6 +67,11 @@ describe('RootLayout Stack.Protected guard & IndexScreen redirect (S5)', () => {
     capturedProtected.length = 0;
     capturedRedirects.length = 0;
     jest.clearAllMocks();
+    useSecurityStore.setState({
+      ...useSecurityStore.getInitialState(),
+      preferencesHydrated: true,
+      hydratePreferences: async () => undefined,
+    });
     useAuthStore.setState({
       status: 'hydrating',
       user: null,
