@@ -1,5 +1,13 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -26,8 +34,12 @@ export default function RootLayout() {
   const hydrate = useAuthStore((s) => s.hydrate);
   const logout = useAuthStore((s) => s.logout);
   const preferencesHydrated = useSecurityStore((s) => s.preferencesHydrated);
+  const biometricLockEnabled = useSecurityStore((s) => s.biometricLockEnabled);
   const isLocked = useSecurityStore((s) => s.isLocked);
+  const isPrompting = useSecurityStore((s) => s.isPrompting);
+  const appState = useSecurityStore((s) => s.appState);
   const hydratePreferences = useSecurityStore((s) => s.hydratePreferences);
+  const onAppStateChange = useSecurityStore((s) => s.onAppStateChange);
 
   useEffect(() => {
     void hydratePreferences();
@@ -37,9 +49,22 @@ export default function RootLayout() {
     void hydrate();
   }, [hydrate]);
 
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      return undefined;
+    }
+    const subscription = AppState.addEventListener('change', (next) =>
+      onAppStateChange(next, Date.now()),
+    );
+    return () => subscription.remove();
+  }, [onAppStateChange]);
+
   const isAuthenticated = status === 'authenticated';
   const isUnauthenticated = status === 'unauthenticated';
-  const locked = Platform.OS !== 'web' && isAuthenticated && isLocked;
+  const canLock = Platform.OS !== 'web' && isAuthenticated;
+  const locked = canLock && isLocked;
+  const showCover =
+    canLock && biometricLockEnabled && !isLocked && !isPrompting && appState !== 'active';
   // Content must wait for the lock and privacy preferences, or it would flash unprotected
   const isPreparing = status === 'hydrating' || (isAuthenticated && !preferencesHydrated);
 
@@ -108,6 +133,7 @@ export default function RootLayout() {
               </Stack>
             </View>
             {locked ? <AppLockOverlay /> : null}
+            {showCover ? <View testID="app-switcher-cover" style={styles.cover} /> : null}
           </>
         )}
         <StatusBar style="light" />
@@ -118,4 +144,10 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   content: { flex: 1 },
+  cover: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1000,
+    elevation: 1000,
+    backgroundColor: '#000000',
+  },
 });

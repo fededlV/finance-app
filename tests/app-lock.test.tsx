@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackHandler, Keyboard, Platform } from 'react-native';
+import { AppState, BackHandler, Keyboard, Platform, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -51,20 +51,30 @@ type PromptResult = LocalAuthentication.LocalAuthenticationResult;
 const LOCK_KEY = 'misfinanzas_biometric_lock';
 const SUCCESS: PromptResult = { success: true };
 const CANCEL: PromptResult = { success: false, error: 'user_cancel' };
+const T0 = 1_000_000;
 
 const getItem = jest.mocked(SecureStore.getItemAsync);
 const authenticate = jest.mocked(LocalAuthentication.authenticateAsync);
 const originalOS = Platform.OS;
 const hydrateMock = jest.fn(async () => undefined);
 const logoutMock = jest.fn(async () => undefined);
+const removeAppStateListener = jest.fn();
 const removeBackHandler = jest.fn();
 
+let emitAppState: ((next: AppStateStatus) => void) | undefined;
 let pressBack: (() => boolean | null | undefined) | undefined;
 let dismissKeyboard: jest.SpyInstance;
+let now: number;
 
 const hidden = { includeHiddenElements: true };
 const content = () => screen.getByTestId('app-content', hidden);
 const overlayButton = () => screen.queryByTestId('lock-unlock-button');
+const cover = () => screen.queryByTestId('app-switcher-cover', hidden);
+
+const changeAppState = async (next: AppStateStatus, at: number) => {
+  now = at;
+  await act(async () => emitAppState?.(next));
+};
 
 const storeLock = (value: string | null) =>
   getItem.mockImplementation(async (key) => (key === LOCK_KEY ? value : null));
@@ -72,10 +82,17 @@ const storeLock = (value: string | null) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockOnStackMount.mockReset();
+  emitAppState = undefined;
   pressBack = undefined;
+  now = T0;
   storeLock('1');
   authenticate.mockReset().mockResolvedValue(CANCEL);
 
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+    emitAppState = listener as (next: AppStateStatus) => void;
+    return { remove: removeAppStateListener };
+  });
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_type, handler) => {
     pressBack = handler;
     return { remove: removeBackHandler };
@@ -188,16 +205,71 @@ describe('overlay containment (P1.3 S4, S7)', () => {
   });
 });
 
+describe('AppState wiring and app-switcher cover (P1.3 S6)', () => {
+  const renderUnlocked = async () => {
+    authenticate.mockResolvedValue(SUCCESS);
+    await render(<RootLayout />);
+    expect(overlayButton()).toBeNull();
+    authenticate.mockClear().mockResolvedValue(CANCEL);
+  };
+
+  it.each([
+    ['stays unlocked before the grace period ends', 29_999, false],
+    ['locks and prompts once the grace period ends', 30_000, true],
+  ])('%s', async (_name, elapsed, locked) => {
+    await renderUnlocked();
+    await changeAppState('background', T0);
+    await changeAppState('active', T0 + elapsed);
+
+    expect(overlayButton() !== null).toBe(locked);
+    expect(authenticate).toHaveBeenCalledTimes(locked ? 1 : 0);
+  });
+
+  it.each<AppStateStatus>(['inactive', 'background'])('covers content while %s', async (state) => {
+    await renderUnlocked();
+    expect(cover()).toBeNull();
+    await changeAppState(state, T0);
+    expect(cover()).toBeTruthy();
+    await changeAppState('active', T0 + 1);
+    expect(cover()).toBeNull();
+  });
+
+  it.each([
+    ['locked', () => useSecurityStore.setState({ isLocked: true })],
+    ['prompting', () => useSecurityStore.setState({ isPrompting: true })],
+    ['unauthenticated', () => useAuthStore.setState({ status: 'unauthenticated' })],
+    ['the lock is disabled', () => useSecurityStore.setState({ biometricLockEnabled: false })],
+  ])('does not render the cover when %s', async (_name, arrange) => {
+    await renderUnlocked();
+    await changeAppState('inactive', T0);
+    expect(cover()).toBeTruthy();
+    await act(async () => arrange());
+    expect(cover()).toBeNull();
+  });
+
+  it('registers one listener and removes it on unmount', async () => {
+    const view = await render(<RootLayout />);
+    await changeAppState('inactive', T0);
+    expect(AppState.addEventListener).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    expect(removeAppStateListener).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Web (P1.3 S8)', () => {
-  it('never locks, even with a stored lock and a forced locked state', async () => {
+  it('never locks, covers or listens, even with a stored lock and a forced locked state', async () => {
     Platform.OS = 'web';
     await render(<RootLayout />);
     expect(useSecurityStore.getState().biometricLockEnabled).toBe(false);
+    expect(AppState.addEventListener).not.toHaveBeenCalled();
 
-    await act(async () => useSecurityStore.setState({ isLocked: true }));
+    const forced = { biometricLockEnabled: true, appState: 'background' as const };
+    await act(async () => useSecurityStore.setState({ ...forced, isLocked: true }));
     expect(overlayButton()).toBeNull();
     expect(content().props.pointerEvents).toBe('auto');
 
+    await act(async () => useSecurityStore.setState({ ...forced, isLocked: false }));
+    expect(cover()).toBeNull();
     expect(authenticate).not.toHaveBeenCalled();
   });
 });
