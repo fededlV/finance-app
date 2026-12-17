@@ -6,7 +6,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatMoney } from '../../utils/currency';
+import { MoneyText } from '../ui/MoneyText';
 
 interface Props {
   actual?: number;
@@ -32,10 +32,6 @@ const ComparacionMensualCard: React.FC<Props> = ({ actual = 0, anterior = 0, tit
         ? 'arrow-up'
         : 'arrow-down';
 
-  const formatCurrency = (monto: number) => {
-    return formatMoney(monto ?? 0, 'ARS');
-  };
-
   return (
     <View className="bg-white dark:bg-zinc-900 p-4 rounded-[24px] mb-4 border border-gray-100 dark:border-zinc-800 shadow-sm">
       <Text className="text-[10px] text-gray-500 dark:text-zinc-500 font-bold uppercase mb-2 tracking-wider">
@@ -43,12 +39,16 @@ const ComparacionMensualCard: React.FC<Props> = ({ actual = 0, anterior = 0, tit
       </Text>
       <View className="flex-row justify-between items-center">
         <View className="flex-1">
-          <Text className="text-xl font-bold text-gray-900 dark:text-white">
-            {formatCurrency(actual)}
-          </Text>
-          <Text className="text-xs text-gray-400 dark:text-zinc-500 mt-1">
-            vs {formatCurrency(anterior)} mes ant.
-          </Text>
+          <MoneyText
+            cents={safeActual}
+            className="text-xl font-bold text-gray-900 dark:text-white"
+          />
+          <MoneyText
+            cents={safeAnterior}
+            prefix="vs "
+            suffix=" mes ant."
+            className="text-xs text-gray-400 dark:text-zinc-500 mt-1"
+          />
         </View>
         <View
           className="flex-row items-center px-3 py-1.5 rounded-xl"
