@@ -32,7 +32,7 @@ P1.2 gives `finance-app` a server-authenticated session (in-memory access token,
 
 ### Accepted Residual Risks
 
-- **Screenshots and Android recents (D10):** screenshots are not blocked, and Android may capture the recents thumbnail before the cover renders. Follow-up: `expo-screen-capture`.
+- **Screenshots and Android recents (D10):** ~~screenshots are not blocked, and Android may capture the recents thumbnail before the cover renders.~~ **Resolved by [ADR 0003](./0003-screen-capture-protection.md)** (`expo-screen-capture` app-wide on mobile).
 - **Native alerts:** a native `Alert` that was already open (such as the delete confirmation) stays above the overlay after a lock and remains actionable. These alerts show no amounts.
 - **Device credential:** anyone who knows the device PIN can unlock the app (D4).
 - **Wall clock:** someone with the unlocked phone could set the clock back to shorten the measured background time, without going earlier than the moment the app was backgrounded.
