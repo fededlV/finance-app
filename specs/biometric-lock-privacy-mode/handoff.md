@@ -47,14 +47,20 @@ Full report: [reviews/t0-spec-challenge-round2.md](./reviews/t0-spec-challenge-r
 - **T4 — Done (`2026-12-17`):** RED observed (missing module), then GREEN. `make fmt && make lint && make test` exit `0` (146 tests, no new `oxlint` warnings); `make build` and the bundle isolation gate also pass. The S9 grep lists only `MoneyText.tsx` and `editar-transaccion.tsx`. All 13 deliberate faults fail the suite. In `resumen.tsx` the budget amounts are now sibling `MoneyText` elements instead of nested `Text`, so each one exposes its own accessibility label. The slice exceeds 400 changed lines with tests, so it needs two commits.
 - **T5 — Built and reviewed (`2026-12-17`), device check pending:** RED observed (17 failing cases), then GREEN. `make fmt && make lint && make test && make scan && make build` exit `0` (166 tests, no new `oxlint` warnings); the bundle isolation gate passes. All 14 deliberate faults fail the suite. The section lives in `src/components/features/SecuritySettings.tsx`, rendered by `configuracion.tsx`.
 - **Final review (`2026-12-17`):** Gemini `REVIEW_VERDICT: PASS` (S1–S10, 0 blocking, 1 observation). The observation was confirmed and fixed test-first: disabling the lock while the app went to background could lock it on return, against S6. `onAppStateChange` now checks `biometricLockEnabled`. All gates pass again (167 tests). The fix was made after the verdict and has not been re-reviewed.
-- **Next:** human device check (spec §4).
+- **Re-review of `30e15cc` (`2026-12-22`):** Gemini `REVIEW_VERDICT: PASS` (0 blocking, 1 non-blocking). `make fmt && make lint && make test` exit `0` (167 tests); removing the fix makes only the new test fail. Non-blocking finding, fixed with human approval: spec §1.4 (`active` rule) omitted the `biometricLockEnabled` condition that S6 requires and the code applies.
+- **Device check (`2026-12-22`, human, Android):** biometric unlock works and Privacy Mode masks amounts. The recents thumbnail shows the login/register screen (item 8).
+- **Open from the device check:** the human also reported that the session should survive closing the app, so that reopening offers biometric unlock. That is the specified behavior (item 1) and the code implements it (refresh token in SecureStore, restored by `hydrate()`), so item 1 is not confirmed. To find out: whether the app was closed or `Cerrar sesión` was used, which ends the session by design (S7).
+- **Next:** open the PR; resolve item 1 before P1.3 is marked complete.
 
 ## Delegation Sessions
 - `2026-12-14` — T0 Round 1: `ai-delegate gemini --prompt-id architect/spec-challenge --spec biometric-lock-privacy-mode --task T0 --tier 3` (`agy --mode plan`, `command(*)` denied; no session ID emitted). Verdict: NOT READY.
 - `2026-12-16` — T0 Round 2: same command; session `79c07dd5-f045-47e0-9029-0c94113d2c70`. Verdict: READY (0 Blocking).
 - `2026-12-17` — T5 final review: `ai-delegate gemini --prompt-id reviewer/adversarial-diff-review --task T5 --tier 3`; session `0730269c-3b54-4704-90ee-643f8bd28a5c`. Verdict: PASS.
 
+- `2026-12-22` — T5 re-review of `30e15cc`: `ai-delegate gemini --prompt-id reviewer/adversarial-diff-review --task T5 --tier 3` (`gemini-4-carbon-high`); session `c92c901d-89f8-4fd0-8061-f9ceb9918ea9`. Verdict: PASS. A first attempt the same day timed out without a verdict.
+
 ## Prompt Versions
 - `architect/spec-challenge` — resolved via `ai-workflow prompts resolve` on `2026-12-14` (library HEAD; no explicit version tag emitted).
 - `architect/spec-challenge@v3` — T0 Round 2, `2026-12-16`.
 - `reviewer/adversarial-diff-review@v3` — T5 final review, `2026-12-17`.
+- `reviewer/adversarial-diff-review@v5` — T5 re-review of `30e15cc`, `2026-12-22`.

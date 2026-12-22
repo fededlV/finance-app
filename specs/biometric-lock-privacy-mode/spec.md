@@ -59,7 +59,7 @@ Add a **local, opt-in biometric app lock** on iOS/Android that re-gates an alrea
    - `resetSessionScoped(): Promise<void>`: **synchronously** increments the generation and sets `biometricLockEnabled: false, isLocked: false, backgroundedAt: null, isPrompting: false`, then deletes the lock key best-effort. Never rejects; keeps `privacyMode` and `preferencesHydrated`.
    - `onAppStateChange(next, now)`, applied in a single `set()` that also stores `appState: next`:
      - `background`: if `biometricLockEnabled && !isLocked && !isPrompting && backgroundedAt === null`, set `backgroundedAt = now`. Repeated events do not overwrite it. Ignoring it while prompting is required because the Android device-credential screen can send the app to background.
-     - `active`: if `backgroundedAt !== null && (now < backgroundedAt || now - backgroundedAt >= LOCK_GRACE_MS)`, set `isLocked: true`. Always reset `backgroundedAt = null`.
+     - `active`: if `biometricLockEnabled && backgroundedAt !== null && (now < backgroundedAt || now - backgroundedAt >= LOCK_GRACE_MS)`, set `isLocked: true`. Always reset `backgroundedAt = null`.
      - `inactive`: only stores `appState`.
 
 5. **Session Boundaries (`src/store/useAuthStore.ts`):** call `resetSessionScoped()` in every path that ends or replaces a session. Call it, then run the `set()` that changes `status` in the same synchronous turn, with **no `await` in between**; await the returned promise only afterwards. Otherwise the overlay would drop while `status` is still `authenticated`:
