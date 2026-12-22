@@ -49,8 +49,9 @@ Full report: [reviews/t0-spec-challenge-round2.md](./reviews/t0-spec-challenge-r
 - **Final review (`2026-12-17`):** Gemini `REVIEW_VERDICT: PASS` (S1–S10, 0 blocking, 1 observation). The observation was confirmed and fixed test-first: disabling the lock while the app went to background could lock it on return, against S6. `onAppStateChange` now checks `biometricLockEnabled`. All gates pass again (167 tests). The fix was made after the verdict and has not been re-reviewed.
 - **Re-review of `30e15cc` (`2026-12-22`):** Gemini `REVIEW_VERDICT: PASS` (0 blocking, 1 non-blocking). `make fmt && make lint && make test` exit `0` (167 tests); removing the fix makes only the new test fail. Non-blocking finding, fixed with human approval: spec §1.4 (`active` rule) omitted the `biometricLockEnabled` condition that S6 requires and the code applies.
 - **Device check (`2026-12-22`, human, Android):** biometric unlock works and Privacy Mode masks amounts. The recents thumbnail shows the login/register screen (item 8).
-- **Open from the device check:** the human also reported that the session should survive closing the app, so that reopening offers biometric unlock. That is the specified behavior (item 1) and the code implements it (refresh token in SecureStore, restored by `hydrate()`), so item 1 is not confirmed. To find out: whether the app was closed or `Cerrar sesión` was used, which ends the session by design (S7).
-- **Next:** open the PR; resolve item 1 before P1.3 is marked complete.
+- **Cold start confirmed (`2026-12-22`, human, Android):** closing and reopening the app offers biometric unlock (item 1). The login screen reported earlier appeared after `Cerrar sesión`, which ends the session by design (S7). iOS was not tested.
+- **Open:** `make scan` fails on a new high advisory, `GHSA-rwwr-mcmf-whxp` (`plist@3.1.1`, transitive through `expo`; fixed in `5.0.1`). Not fixed or added to the baseline.
+- **Next:** triage the `plist` advisory in a separate PR, then merge PR #7.
 
 ## Delegation Sessions
 - `2026-12-14` — T0 Round 1: `ai-delegate gemini --prompt-id architect/spec-challenge --spec biometric-lock-privacy-mode --task T0 --tier 3` (`agy --mode plan`, `command(*)` denied; no session ID emitted). Verdict: NOT READY.
