@@ -8,6 +8,7 @@ import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'nativewind';
+import { SecuritySettings } from '../../src/components/features/SecuritySettings';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { confirmAction } from '../../src/utils/platform';
 
@@ -117,6 +118,12 @@ export default function ConfiguracionScreen() {
             onSelect={setColorScheme}
           />
         </View>
+
+        {/* Sección de Seguridad */}
+        <Text className="text-[10px] font-bold text-gray-400 dark:text-zinc-500 uppercase mb-3 ml-1 tracking-widest">
+          SEGURIDAD
+        </Text>
+        <SecuritySettings />
 
         {/* Sección de Cuenta */}
         <Text className="text-[10px] font-bold text-gray-400 dark:text-zinc-500 uppercase mb-3 ml-1 tracking-widest">

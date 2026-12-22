@@ -30,7 +30,7 @@ Proporcionar una **interfaz intuitiva y de alto rendimiento** para la gestión d
 
 - **`_layout.tsx`**: Root Stack con `Stack.Protected` (Expo Router v6), hidratación de sesión, pantalla offline con reintento, tema AMOLED y SafeArea.
 - **`(auth)/`**: Flujo de autenticación responsive Mobile + Web (`login.tsx`, `register.tsx` con validación Zod y campo opcional de `claim_token`).
-- **`(tabs)/`**: Navegación por pestañas protegida (`index.tsx` Inicio, `transacciones.tsx` Transacciones, `resumen.tsx` Resumen + exportación `.xlsx` Mobile/Web, `configuracion.tsx` Perfil + Cerrar Sesión / Cerrar en todos los dispositivos).
+- **`(tabs)/`**: Navegación por pestañas protegida (`index.tsx` Inicio, `transacciones.tsx` Transacciones, `resumen.tsx` Resumen + exportación `.xlsx` Mobile/Web, `configuracion.tsx` Perfil + Seguridad + Cerrar Sesión / Cerrar en todos los dispositivos).
 - **`agregar-transaccion.tsx`** y **`editar-transaccion.tsx`**: Pantallas de alta y edición de movimientos (incluye categoría personalizada en `nota` para gastos en `"Otros"`).
 
 ### 2. Capa de Datos y Estado (`src/services/`, `src/store/`)
@@ -38,11 +38,14 @@ Proporcionar una **interfaz intuitiva y de alto rendimiento** para la gestión d
 - **`src/services/tokenStorage.ts`** + **`refreshStore.ts`** / **`refreshStore.web.ts`**: `access_token` y `authEpoch` estrictamente en memoria; `refresh_token` en `expo-secure-store` (iOS/Android) y `window.sessionStorage` (Web).
 - **`src/services/api.ts`**: Cliente HTTP autenticado contra `EXPO_PUBLIC_API_URL` con `authorizedFetch` compartido, refresh single-flight ante `401` y soporte para períodos, categorías, gastos, ingresos, ahorros, presupuestos, resumen, comparativa y exportación `.xlsx`.
 - **`src/store/useAuthStore.ts`** y **`src/store/useFinanceStore.ts`**: Stores globales Zustand con `reset()` completo al cerrar sesión y guardas `authEpoch` contra respuestas stale.
+- **`src/store/useSecurityStore.ts`**: Bloqueo biométrico opcional (solo iOS/Android, vía `expo-local-authentication`), con desbloqueo al abrir la app y al volver tras 30 s en segundo plano, y Modo Privacidad (iOS/Android/Web). El bloqueo se desactiva al cerrar sesión; el Modo Privacidad se conserva por dispositivo.
 - **`src/utils/platform.ts`** y **`src/utils/currency.ts`**: Helpers Mobile+Web (`confirmAction`, `notifyMessage`, `exportXlsxBase64`) y formateo de centavos enteros (`MONEY_FACTOR = 100`).
 
 ### 3. Componentes y Tipos (`src/components/`, `src/types/`)
 
 - **`src/components/ui/`**: Componentes reutilizables (`SaldoCard`, `TransaccionItem`, `ComparacionMensualCard`, `CategoriaChip`, `PeriodoSelector`, etc.).
+- **`src/components/ui/MoneyText.tsx`**: Único componente que muestra montos; los oculta en Modo Privacidad. No usar `formatMoney` directamente en pantallas.
+- **`src/components/features/AppLockOverlay.tsx`**: Pantalla de bloqueo sobre el contenido. Las pantallas no deben usar `Modal` ni `presentation: 'modal'`, porque se muestran por encima del bloqueo.
 - **`src/types/`**: Contratos de dominio de la API (`finance.ts`) y modelos de UI (`index.ts`).
 
 ---
@@ -60,6 +63,7 @@ make build     # Dry-run offline bundles Android + Web (expo export)
 ```
 
 ### Variables de entorno y EAS
+- `expo-local-authentication` es un módulo nativo: requiere un nuevo build (no OTA) y un development build para probar Face ID, que Expo Go no soporta.
 - Copiar `.env.example` a `.env.development` / `.env.production` localmente (`.env*` está ignorado por Git).
 - Para builds en EAS cloud, aprovisionar `EXPO_PUBLIC_API_URL` mediante `eas env:create --name EXPO_PUBLIC_API_URL --value <url> --environment production`.
 - Para desplegar Web, incluir el origen exacto en `ALLOWED_ORIGINS` de `finance-api`.

@@ -12,6 +12,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import SaldoCard from '../../src/components/features/SaldoCard';
 import TransaccionItem from '../../src/components/ui/TransaccionItem';
 import { useDashboard } from '../../src/hooks/useDashboard';
+import { useSecurityStore } from '../../src/store/useSecurityStore';
 import { api, NetworkError } from '../../src/services/api';
 import { maskArgentineInput, parseArgentineToCents } from '../../src/utils/currency';
 
@@ -22,17 +23,35 @@ function ListHeader({
   balance: { total: number; ingresos: number; egresos: number; ahorros: number };
 }) {
   const router = useRouter();
+  const privacyMode = useSecurityStore((state) => state.privacyMode);
+  const togglePrivacyMode = useSecurityStore((state) => state.togglePrivacyMode);
 
   return (
     <View className="px-5 py-6">
       <View className="flex-row justify-between items-center mb-4">
         <Text className="text-zinc-500 text-base">Hola, Fede 👋</Text>
-        <Pressable
-          onPress={() => router.push('/agregar-transaccion')}
-          className="bg-[#2D6A4F] px-4 py-2 rounded-xl active:opacity-80"
-        >
-          <Text className="text-white font-bold text-sm">+ Nuevo</Text>
-        </Pressable>
+        <View className="flex-row items-center">
+          <Pressable
+            testID="privacy-toggle"
+            accessibilityRole="button"
+            accessibilityLabel={privacyMode ? 'Mostrar montos' : 'Ocultar montos'}
+            onPress={togglePrivacyMode}
+            hitSlop={8}
+            className="p-2 mr-2 active:opacity-70"
+          >
+            <Ionicons
+              name={privacyMode ? 'eye-off-outline' : 'eye-outline'}
+              size={22}
+              color="#a1a1aa"
+            />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/agregar-transaccion')}
+            className="bg-[#2D6A4F] px-4 py-2 rounded-xl active:opacity-80"
+          >
+            <Text className="text-white font-bold text-sm">+ Nuevo</Text>
+          </Pressable>
+        </View>
       </View>
 
       <SaldoCard titulo="Saldo Total" monto={balance.total} tipo="principal" />

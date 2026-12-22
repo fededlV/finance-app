@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { formatMoney } from '../../utils/currency';
+import { MoneyText } from '../ui/MoneyText';
 
 interface Props {
   titulo: string;
@@ -14,8 +14,6 @@ interface Props {
   color?: string;
   onPress?: () => void;
 }
-
-const formatMonto = (val: number) => formatMoney(val ?? 0, 'ARS');
 
 const SaldoCardContent: React.FC<Omit<Props, 'onPress'>> = ({
   titulo,
@@ -29,7 +27,7 @@ const SaldoCardContent: React.FC<Omit<Props, 'onPress'>> = ({
         <Text className="text-white/80 text-xs font-semibold uppercase tracking-wider mb-1">
           {titulo}
         </Text>
-        <Text className="text-white text-3xl font-bold">{formatMonto(monto)}</Text>
+        <MoneyText cents={monto ?? 0} className="text-white text-3xl font-bold" />
       </View>
     );
   }
@@ -39,9 +37,7 @@ const SaldoCardContent: React.FC<Omit<Props, 'onPress'>> = ({
       <Text className="text-gray-500 dark:text-zinc-400 text-[10px] font-bold uppercase mb-1">
         {titulo}
       </Text>
-      <Text style={{ color }} className="text-lg font-bold">
-        {formatMonto(monto)}
-      </Text>
+      <MoneyText cents={monto ?? 0} style={{ color }} className="text-lg font-bold" />
     </View>
   );
 };

@@ -16,7 +16,7 @@ import {
 import { getDatosMesAnterior } from '../../src/mocks/data';
 import ComparacionMensualCard from '../../src/components/features/ComparacionMensualCard';
 import { api } from '../../src/services/api';
-import { formatMoney } from '../../src/utils/currency';
+import { MoneyText } from '../../src/components/ui/MoneyText';
 import { exportXlsxBase64, notifyMessage } from '../../src/utils/platform';
 import { Ahorro } from '../../src/types/finance';
 
@@ -346,12 +346,17 @@ export default function ResumenScreen() {
                       </Text>
                     </View>
                     <View className="items-end">
-                      <Text className="text-xs font-semibold text-gray-700 dark:text-zinc-300">
-                        ARS: {formatMoney(item.montoArs, 'ARS')}
-                      </Text>
-                      <Text className="text-xs font-semibold text-[#185FA5] mt-0.5">
-                        USD: {formatMoney(item.montoUsd, 'USD')}
-                      </Text>
+                      <MoneyText
+                        cents={item.montoArs}
+                        prefix="ARS: "
+                        className="text-xs font-semibold text-gray-700 dark:text-zinc-300"
+                      />
+                      <MoneyText
+                        cents={item.montoUsd}
+                        currency="USD"
+                        prefix="USD: "
+                        className="text-xs font-semibold text-[#185FA5] mt-0.5"
+                      />
                     </View>
                   </View>
                 );
@@ -430,12 +435,18 @@ export default function ResumenScreen() {
                       <Text className="text-[10px] text-gray-400 dark:text-zinc-500">
                         Progreso del límite mensual
                       </Text>
-                      <Text className="text-xs text-gray-700 dark:text-zinc-300 font-medium">
-                        {formatMoney(item.gastado, 'ARS')} /{' '}
-                        <Text className="font-bold text-gray-900 dark:text-white">
-                          {formatMoney(item.limite, 'ARS')}
-                        </Text>
-                      </Text>
+                      {/* Siblings, not nested: native ignores accessibilityLabel on nested Text */}
+                      <View className="flex-row">
+                        <MoneyText
+                          cents={item.gastado}
+                          suffix=" / "
+                          className="text-xs text-gray-700 dark:text-zinc-300 font-medium"
+                        />
+                        <MoneyText
+                          cents={item.limite}
+                          className="text-xs font-bold text-gray-900 dark:text-white"
+                        />
+                      </View>
                     </View>
                   </View>
                 );

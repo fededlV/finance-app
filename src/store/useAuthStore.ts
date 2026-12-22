@@ -17,6 +17,7 @@ import {
 } from '../services/tokenStorage';
 import type { LoginInput, RegisterInput, UsuarioPublico } from '../types/auth';
 import { useFinanceStore } from './useFinanceStore';
+import { useSecurityStore } from './useSecurityStore';
 
 export type AuthStatus = 'hydrating' | 'authenticated' | 'unauthenticated' | 'offline';
 
@@ -41,6 +42,14 @@ const isAuthRejection = (error: unknown): boolean =>
   error instanceof ApiError &&
   (error.status === 400 || error.status === 401 || error.status === 403);
 
+// Runs the lock reset and the status change in the same synchronous turn: an await
+// between them would drop the lock overlay while the session is still authenticated.
+const resetLockAndApply = (applyStatus: () => void): Promise<void> => {
+  const reset = useSecurityStore.getState().resetSessionScoped();
+  applyStatus();
+  return reset;
+};
+
 export const useAuthStore = create<AuthState>((set) => ({
   status: 'hydrating',
   user: null,
@@ -51,12 +60,14 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   handleSessionExpired: () => {
     useFinanceStore.getState().reset();
-    set({
-      status: 'unauthenticated',
-      user: null,
-      error: 'Sesión expirada. Iniciá sesión nuevamente.',
-      submitting: false,
-    });
+    void resetLockAndApply(() =>
+      set({
+        status: 'unauthenticated',
+        user: null,
+        error: 'Sesión expirada. Iniciá sesión nuevamente.',
+        submitting: false,
+      }),
+    );
   },
 
   hydrate: async () => {
@@ -72,7 +83,9 @@ export const useAuthStore = create<AuthState>((set) => ({
         const storedRefresh = await getRefreshToken();
         if (!storedRefresh) {
           if (getAuthEpoch() === epochBefore) {
-            set({ status: 'unauthenticated', user: null, error: null });
+            await resetLockAndApply(() =>
+              set({ status: 'unauthenticated', user: null, error: null }),
+            );
           }
           return;
         }
@@ -94,7 +107,9 @@ export const useAuthStore = create<AuthState>((set) => ({
           bumpAuthEpoch();
           await clearTokens();
           useFinanceStore.getState().reset();
-          set({ status: 'unauthenticated', user: null, error: null });
+          await resetLockAndApply(() =>
+            set({ status: 'unauthenticated', user: null, error: null }),
+          );
           return;
         }
 
@@ -121,7 +136,9 @@ export const useAuthStore = create<AuthState>((set) => ({
       useFinanceStore.getState().reset();
       await setRefreshToken(session.refresh_token);
       setAccessToken(session.access_token);
-      set({ status: 'authenticated', user: session.usuario, submitting: false, error: null });
+      await resetLockAndApply(() =>
+        set({ status: 'authenticated', user: session.usuario, submitting: false, error: null }),
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : 'No se pudo iniciar sesión.';
       set({ submitting: false, error: message });
@@ -137,7 +154,9 @@ export const useAuthStore = create<AuthState>((set) => ({
       useFinanceStore.getState().reset();
       await setRefreshToken(session.refresh_token);
       setAccessToken(session.access_token);
-      set({ status: 'authenticated', user: session.usuario, submitting: false, error: null });
+      await resetLockAndApply(() =>
+        set({ status: 'authenticated', user: session.usuario, submitting: false, error: null }),
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : 'No se pudo crear la cuenta.';
       set({ submitting: false, error: message });
@@ -150,7 +169,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     const storedRefresh = await getRefreshToken();
     await clearTokens();
     useFinanceStore.getState().reset();
-    set({ status: 'unauthenticated', user: null, error: null, submitting: false });
+    await resetLockAndApply(() =>
+      set({ status: 'unauthenticated', user: null, error: null, submitting: false }),
+    );
 
     if (storedRefresh) {
       try {
@@ -171,7 +192,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     bumpAuthEpoch();
     await clearTokens();
     useFinanceStore.getState().reset();
-    set({ status: 'unauthenticated', user: null, error: null, submitting: false });
+    await resetLockAndApply(() =>
+      set({ status: 'unauthenticated', user: null, error: null, submitting: false }),
+    );
 
     if (credentials.accessToken || credentials.refreshToken) {
       try {

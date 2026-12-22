@@ -8,7 +8,7 @@ import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Transaccion } from '../../types';
 import { getCategoriaDisplay, isOtrosCategory, useFinanceStore } from '../../store/useFinanceStore';
-import { formatMoney } from '../../utils/currency';
+import { MoneyText } from './MoneyText';
 
 interface Props {
   transaccion: Transaccion;
@@ -41,10 +41,6 @@ const TransaccionItem: React.FC<Props> = ({ transaccion }) => {
     }
   };
 
-  const formatMonto = (monto: number) => {
-    return formatMoney(monto, 'ARS');
-  };
-
   return (
     <View className="flex-row items-center bg-gray-50 dark:bg-zinc-900/50 p-3 rounded-[20px] mb-2 border border-gray-100 dark:border-zinc-800">
       <View className="w-11 h-11 rounded-full bg-gray-200 dark:bg-zinc-800 items-center justify-center">
@@ -61,10 +57,12 @@ const TransaccionItem: React.FC<Props> = ({ transaccion }) => {
         </Text>
       </View>
       <View className="items-end">
-        <Text style={{ color: getMontoColor() }} className="text-base font-bold">
-          {transaccion.tipo === 'gasto' ? '-' : ''}
-          {formatMonto(transaccion.monto)}
-        </Text>
+        <MoneyText
+          cents={transaccion.monto}
+          negative={transaccion.tipo === 'gasto'}
+          style={{ color: getMontoColor() }}
+          className="text-base font-bold"
+        />
       </View>
     </View>
   );

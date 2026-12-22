@@ -97,10 +97,11 @@ export const maskArgentineInput = (text: string): string => {
   return formattedInteger;
 };
 
+export const getCurrencySymbol = (currency: Moneda): string => (currency === 'USD' ? 'US$' : '$');
+
 /**
  * Formatea montos en centavos con el prefijo de la moneda correspondiente.
  */
 export const formatMoney = (cents: number, currency: Moneda = 'ARS'): string => {
-  const symbol = currency === 'USD' ? 'US$' : '$';
-  return `${symbol} ${formatArgentineNumber(cents)}`;
+  return `${getCurrencySymbol(currency)} ${formatArgentineNumber(cents)}`;
 };
