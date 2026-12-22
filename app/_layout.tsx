@@ -14,6 +14,10 @@ import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, DarkTheme } from '@react-navigation/native';
 import '../global.css';
 import { AppLockOverlay } from '../src/components/features/AppLockOverlay';
+import {
+  disableScreenCaptureProtection,
+  enableScreenCaptureProtection,
+} from '../src/services/screenCapture';
 import { useAuthStore } from '../src/store/useAuthStore';
 import { useSecurityStore } from '../src/store/useSecurityStore';
 
@@ -48,6 +52,16 @@ export default function RootLayout() {
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      return undefined;
+    }
+    void enableScreenCaptureProtection();
+    return () => {
+      void disableScreenCaptureProtection();
+    };
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
