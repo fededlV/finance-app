@@ -39,6 +39,7 @@ Proporcionar una **interfaz intuitiva y de alto rendimiento** para la gestión d
 - **`src/services/api.ts`**: Cliente HTTP autenticado contra `EXPO_PUBLIC_API_URL` con `authorizedFetch` compartido, refresh single-flight ante `401` y soporte para períodos, categorías, gastos, ingresos, ahorros, presupuestos, resumen, comparativa y exportación `.xlsx`.
 - **`src/store/useAuthStore.ts`** y **`src/store/useFinanceStore.ts`**: Stores globales Zustand con `reset()` completo al cerrar sesión y guardas `authEpoch` contra respuestas stale.
 - **`src/store/useSecurityStore.ts`**: Bloqueo biométrico opcional (solo iOS/Android, vía `expo-local-authentication`), con desbloqueo al abrir la app y al volver tras 30 s en segundo plano, y Modo Privacidad (iOS/Android/Web). El bloqueo se desactiva al cerrar sesión; el Modo Privacidad se conserva por dispositivo.
+- **`src/services/screenCapture.ts`** / **`screenCapture.web.ts`**: Protección global contra capturas y grabaciones de pantalla en iOS/Android (`FLAG_SECURE` en Android + blur nativo del App Switcher en iOS vía `expo-screen-capture`), activa desde `RootLayout` incluyendo login/registro; no-op en Web.
 - **`src/utils/platform.ts`** y **`src/utils/currency.ts`**: Helpers Mobile+Web (`confirmAction`, `notifyMessage`, `exportXlsxBase64`) y formateo de centavos enteros (`MONEY_FACTOR = 100`).
 
 ### 3. Componentes y Tipos (`src/components/`, `src/types/`)
@@ -63,7 +64,7 @@ make build     # Dry-run offline bundles Android + Web (expo export)
 ```
 
 ### Variables de entorno y EAS
-- `expo-local-authentication` es un módulo nativo: requiere un nuevo build (no OTA) y un development build para probar Face ID, que Expo Go no soporta.
+- `expo-local-authentication` y `expo-screen-capture` son módulos nativos: requieren un nuevo build (no OTA) y un development build para probar Face ID y protección de capturas, que Expo Go no soporta completamente.
 - Copiar `.env.example` a `.env.development` / `.env.production` localmente (`.env*` está ignorado por Git).
 - Para builds en EAS cloud, aprovisionar `EXPO_PUBLIC_API_URL` mediante `eas env:create --name EXPO_PUBLIC_API_URL --value <url> --environment production`.
 - Para desplegar Web, incluir el origen exacto en `ALLOWED_ORIGINS` de `finance-api`.

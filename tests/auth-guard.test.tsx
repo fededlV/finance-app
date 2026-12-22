@@ -59,6 +59,13 @@ jest.mock('expo-local-authentication', () => ({
   isEnrolledAsync: jest.fn(async () => false),
 }));
 
+jest.mock('expo-screen-capture', () => ({
+  preventScreenCaptureAsync: jest.fn(async () => undefined),
+  allowScreenCaptureAsync: jest.fn(async () => undefined),
+  enableAppSwitcherProtectionAsync: jest.fn(async () => undefined),
+  disableAppSwitcherProtectionAsync: jest.fn(async () => undefined),
+}));
+
 describe('RootLayout Stack.Protected guard & IndexScreen redirect (S5)', () => {
   const hydrateMock = jest.fn(async () => undefined);
   const logoutMock = jest.fn(async () => undefined);
