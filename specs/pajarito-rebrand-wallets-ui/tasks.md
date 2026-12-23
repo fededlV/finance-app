@@ -90,11 +90,11 @@
   - `app/(tabs)/transacciones.tsx`
   - matching files under `tests/`
 - **Acceptance Criteria:**
-  - [ ] RED test written and observed failing.
-  - [ ] Minimal implementation passes tests GREEN.
-  - [ ] Verification command exits `0`.
+  - [x] RED test written and observed failing.
+  - [x] Minimal implementation passes tests GREEN.
+  - [x] Verification command exits `0`.
 - **Verification Command:** `make fmt && make lint && make test`
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### `T6`: `Análisis`
 - **Covers Spec IDs:** `S4.1`, `S4.2`, `S4.3`
@@ -107,11 +107,11 @@
   - `src/mocks/data.ts`
   - matching files under `tests/`
 - **Acceptance Criteria:**
-  - [ ] RED test written and observed failing.
-  - [ ] Minimal implementation passes tests GREEN.
-  - [ ] Verification command exits `0`.
+  - [x] RED test written and observed failing.
+  - [x] Minimal implementation passes tests GREEN.
+  - [x] Verification command exits `0`.
 - **Verification Command:** `make fmt && make lint && make test`
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### `T7`: `Movement Forms`
 - **Covers Spec IDs:** `S4.1`

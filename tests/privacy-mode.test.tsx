@@ -11,7 +11,7 @@ import { api } from '../src/services/api';
 import { useFinanceStore } from '../src/store/useFinanceStore';
 import { useSecurityStore } from '../src/store/useSecurityStore';
 import type { Transaccion } from '../src/types';
-import type { Ahorro, Periodo, Resumen } from '../src/types/finance';
+import type { Ahorro, Periodo, Resumen, ResumenComparativa } from '../src/types/finance';
 
 const mockCartesianChart = jest.fn((_props: Record<string, unknown>) => null);
 const mockPolarChart = jest.fn((_props: Record<string, unknown>) => null);
@@ -227,6 +227,10 @@ describe('ResumenScreen (P1.3 S9)', () => {
     useFinanceStore.setState({
       periodos: [periodo],
       resumen,
+      comparativa: {
+        periodo_actual: { ...resumen, total_gastado: 123456, total_ahorrado_ars: 222222 },
+        periodo_anterior: { ...resumen, total_ahorrado_ars: 333333 },
+      } as unknown as ResumenComparativa,
       transacciones: [mockGasto, { ...mockGasto, id: 'a-1', tipo: 'ahorro', monto: 222222 }],
       fetchDatos: jest.fn(async () => undefined),
     });

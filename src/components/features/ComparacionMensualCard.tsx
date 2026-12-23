@@ -6,59 +6,60 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useThemeColors } from '../../theme/useThemeColors';
 import { MoneyText } from '../ui/MoneyText';
 
 interface Props {
   actual?: number;
+  /** Undefined when the API has no previous month to compare with */
   anterior?: number;
   titulo: string;
   tipo: 'gasto' | 'ahorro';
 }
 
-const ComparacionMensualCard: React.FC<Props> = ({ actual = 0, anterior = 0, titulo, tipo }) => {
-  const safeActual = actual ?? 0;
-  const safeAnterior = anterior ?? 0;
-  const diferencia = safeActual - safeAnterior;
-  const porcentaje = safeAnterior > 0 ? (Math.abs(diferencia) / safeAnterior) * 100 : 0;
-
-  const esExito = tipo === 'gasto' ? safeActual < safeAnterior : safeActual > safeAnterior;
-  const color = esExito ? '#52B788' : '#791F1F';
-  const icon =
-    tipo === 'gasto'
-      ? safeActual < safeAnterior
-        ? 'arrow-down'
-        : 'arrow-up'
-      : safeActual > safeAnterior
-        ? 'arrow-up'
-        : 'arrow-down';
+const ComparacionMensualCard: React.FC<Props> = ({ actual = 0, anterior, titulo, tipo }) => {
+  const colors = useThemeColors();
+  const diferencia = actual - (anterior ?? 0);
+  const porcentaje = anterior ? (Math.abs(diferencia) / anterior) * 100 : 0;
+  const esExito = tipo === 'gasto' ? diferencia < 0 : diferencia > 0;
 
   return (
-    <View className="bg-white dark:bg-zinc-900 p-4 rounded-[24px] mb-4 border border-gray-100 dark:border-zinc-800 shadow-sm">
-      <Text className="text-[10px] text-gray-500 dark:text-zinc-500 font-bold uppercase mb-2 tracking-wider">
-        {titulo}
-      </Text>
-      <View className="flex-row justify-between items-center">
+    <View className="flex-1 rounded-[20px] border border-line bg-surface p-4">
+      <Text className="mb-2 font-normal text-[13px] text-ink-secondary">{titulo}</Text>
+      <View className="flex-row items-center justify-between gap-3">
         <View className="flex-1">
-          <MoneyText
-            cents={safeActual}
-            className="text-xl font-bold text-gray-900 dark:text-white"
-          />
-          <MoneyText
-            cents={safeAnterior}
-            prefix="vs "
-            suffix=" mes ant."
-            className="text-xs text-gray-400 dark:text-zinc-500 mt-1"
-          />
+          <MoneyText cents={actual} className="font-bold text-xl text-ink" />
+          {anterior === undefined ? (
+            <Text className="mt-1 font-normal text-[13px] text-ink-tertiary">
+              Sin datos del mes anterior
+            </Text>
+          ) : (
+            <MoneyText
+              cents={anterior}
+              prefix="vs "
+              suffix=" mes ant."
+              className="mt-1 font-normal text-[13px] text-ink-tertiary"
+            />
+          )}
         </View>
-        <View
-          className="flex-row items-center px-3 py-1.5 rounded-xl"
-          style={{ backgroundColor: color + '15' }}
-        >
-          <Ionicons name={icon as any} size={14} color={color} />
-          <Text style={{ color }} className="text-sm font-bold ml-1.5">
-            {porcentaje.toFixed(1)}%
-          </Text>
-        </View>
+        {anterior === undefined ? null : (
+          <View
+            className={`flex-row items-center gap-1.5 rounded-xl px-3 py-1.5 ${
+              esExito ? 'bg-income-subtle' : 'bg-expense-subtle'
+            }`}
+          >
+            <Ionicons
+              name={diferencia > 0 ? 'arrow-up' : 'arrow-down'}
+              size={14}
+              color={colors[esExito ? 'income-text' : 'expense-text']}
+            />
+            <Text
+              className={`font-bold text-sm ${esExito ? 'text-income-text' : 'text-expense-text'}`}
+            >
+              {porcentaje.toFixed(1)}%
+            </Text>
+          </View>
+        )}
       </View>
     </View>
   );
