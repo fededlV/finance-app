@@ -58,11 +58,11 @@
   - `src/components/layout/**`
   - matching files under `tests/`
 - **Acceptance Criteria:**
-  - [ ] RED test written and observed failing.
-  - [ ] Minimal implementation passes tests GREEN.
-  - [ ] Verification command exits `0`.
+  - [x] RED test written and observed failing.
+  - [x] Minimal implementation passes tests GREEN.
+  - [x] Verification command exits `0`.
 - **Verification Command:** `make fmt && make lint && make test`
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### `T4`: `Shared UI & Inicio`
 - **Covers Spec IDs:** `S2.3`, `S4.1`, `S4.3`

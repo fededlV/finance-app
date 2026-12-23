@@ -1,64 +1,25 @@
+import React from 'react';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { Platform } from 'react-native';
+import { MobileTabBar } from '../../src/components/layout/MobileTabBar';
+import { NAV_ITEMS } from '../../src/components/layout/navigation';
+import { useIsDesktop } from '../../src/components/layout/useIsDesktop';
+import { WebSidebar } from '../../src/components/layout/WebSidebar';
+
+const renderSidebar = (props: BottomTabBarProps) => <WebSidebar {...props} />;
+const renderTabBar = (props: BottomTabBarProps) => <MobileTabBar {...props} />;
 
 export default function TabsLayout() {
+  const isDesktop = useIsDesktop();
+
   return (
     <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: '#2D6A4F',
-        tabBarInactiveTintColor: 'gray',
-        headerShown: false,
-        tabBarStyle: {
-          height: Platform.OS === 'ios' ? 88 : 64,
-          paddingBottom: Platform.OS === 'ios' ? 30 : 10,
-          paddingTop: 10,
-          maxWidth: 480,
-          alignSelf: 'center',
-          width: '100%',
-        },
-      }}
+      tabBar={isDesktop ? renderSidebar : renderTabBar}
+      screenOptions={{ headerShown: false, tabBarPosition: isDesktop ? 'left' : 'bottom' }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Inicio',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="transacciones"
-        options={{
-          title: 'Transacciones',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons name={focused ? 'list' : 'list-outline'} size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="resumen"
-        options={{
-          title: 'Estadísticas',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'pie-chart' : 'pie-chart-outline'}
-              size={size}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="configuracion"
-        options={{
-          title: 'Ajustes',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons name={focused ? 'settings' : 'settings-outline'} size={size} color={color} />
-          ),
-        }}
-      />
+      {NAV_ITEMS.map(({ route, label }) => (
+        <Tabs.Screen key={route} name={route} options={{ title: label }} />
+      ))}
     </Tabs>
   );
 }
