@@ -6,12 +6,15 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PolarChart, Pie, CartesianChart, Bar } from 'victory-native';
 import {
   getCategoriaDisplay,
   getCategoriaKeyById,
   useFinanceStore,
 } from '../../src/store/useFinanceStore';
+import {
+  ExpenseHistoryChart,
+  ExpensePieChart,
+} from '../../src/components/features/charts/AnalysisCharts';
 import ComparacionMensualCard from '../../src/components/features/ComparacionMensualCard';
 import { api } from '../../src/services/api';
 import { useIsDesktop } from '../../src/components/layout/useIsDesktop';
@@ -216,7 +219,6 @@ export default function ResumenScreen() {
               variant="secondary"
               onPress={handleExportExcel}
               loading={exporting}
-              className="h-11"
             />
           ) : null}
         </View>
@@ -244,11 +246,7 @@ export default function ResumenScreen() {
         <Section title="Gastos por categoría">
           {dataPie.length > 0 ? (
             <>
-              <View style={{ height: 260, width: '100%' }}>
-                <PolarChart data={dataPie} labelKey="x" valueKey="y" colorKey="color">
-                  <Pie.Chart />
-                </PolarChart>
-              </View>
+              <ExpensePieChart data={dataPie} />
               <View className="mt-4 flex-row flex-wrap justify-center gap-x-4 gap-y-2">
                 {dataPie.map((item) => (
                   <View key={item.x} className="flex-row items-center gap-2">
@@ -353,23 +351,7 @@ export default function ResumenScreen() {
 
         <Section title="Histórico de gastos">
           {historicoGastos.length > 0 ? (
-            <View style={{ height: 180, width: '100%' }}>
-              <CartesianChart
-                data={historicoGastos}
-                xKey="mes"
-                yKeys={['monto']}
-                domainPadding={{ left: 50, right: 50, top: 30 }}
-              >
-                {({ points, chartBounds }) => (
-                  <Bar
-                    points={points.monto}
-                    chartBounds={chartBounds}
-                    color={colors['brand-fill']}
-                    roundedCorners={{ topLeft: 8, topRight: 8 }}
-                  />
-                )}
-              </CartesianChart>
-            </View>
+            <ExpenseHistoryChart data={historicoGastos} color={colors['brand-fill']} />
           ) : loading ? (
             <ActivityIndicator size="small" color={colors.brand} />
           ) : (
