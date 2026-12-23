@@ -26,7 +26,9 @@
 
 | Task | Agent | Model | Session ID | Worktree | Updated |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `-` | `-` | `-` | `-` | `-` | `-` |
+| audit-r1 | gemini | gemini-4-carbon-high | 93f4a06a-cad7-4c0c-a217-f1fdc9380586 | - | 2026-12-22 |
+| audit-r2 | gemini | gemini-4-carbon-high | 569994e9-9cb8-4730-8eeb-92c008567c80 | - | 2026-12-22 |
+| audit-r3 | gemini | gemini-4-carbon-high | 8b57276c-acb4-4017-8ec4-f7664c6adeba | - | 2026-12-22 |
 
 ---
 
@@ -34,7 +36,9 @@
 
 | Task | Prompt ID@Version | Builder Model | Verifier Model | RDD Receipt | Findings |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `-` | `-` | `-` | `-` | `-` | `-` |
+| audit-r1 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
+| audit-r2 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
+| audit-r3 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
 
 ---
 
@@ -50,3 +54,4 @@
 | `2026-12-22` | claude | Análisis draws its charts with SVG on Web and keeps `victory-native` on native | The browser check showed the whole screen crashing on Web with data (`CanvasKit is not defined`); `main` has the same chart code and never loads CanvasKit. Loading it would add 8 MB | S7.2 |
 | `2026-12-22` | claude | Visual check: 9 screens at 1440 and 375 px in Light and Dark, installed Chrome, stubbed API | Tab bar and sidebar swap at the breakpoint and keep the route (`S3.3`) | S7.2 |
 | `2026-12-22` | human | Approved adding `GHSA-67qx-9g9r-35qr` (`domutils`) to the SCA baseline until `2027-03-31` | The fixed `4.1.x` is ESM-only and breaks `css-select` in `react-native-svg` | S7.1 |
+| `2026-12-22` | claude | Three `gemini` audit attempts ended without a verdict (`exit 7`) | The reviewer asked for tools outside its headless allowlist (`mcp`, `read_file`) and was denied; permissions were not widened | Verify |
