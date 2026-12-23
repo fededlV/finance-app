@@ -29,6 +29,7 @@
 | audit-r1 | gemini | gemini-4-carbon-high | 93f4a06a-cad7-4c0c-a217-f1fdc9380586 | - | 2026-12-22 |
 | audit-r2 | gemini | gemini-4-carbon-high | 569994e9-9cb8-4730-8eeb-92c008567c80 | - | 2026-12-22 |
 | audit-r3 | gemini | gemini-4-carbon-high | 8b57276c-acb4-4017-8ec4-f7664c6adeba | - | 2026-12-22 |
+| audit-r4 | claude | opus | c5e6ac8b-428a-4b90-b66b-14aa668914f4 | - | 2026-12-22 |
 
 ---
 
@@ -39,6 +40,7 @@
 | audit-r1 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
 | audit-r2 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
 | audit-r3 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
+| audit-r4 | reviewer/adversarial-diff-review@v5 | - | opus | - | FAIL |
 
 ---
 
@@ -55,3 +57,7 @@
 | `2026-12-22` | claude | Visual check: 9 screens at 1440 and 375 px in Light and Dark, installed Chrome, stubbed API | Tab bar and sidebar swap at the breakpoint and keep the route (`S3.3`) | S7.2 |
 | `2026-12-22` | human | Approved adding `GHSA-67qx-9g9r-35qr` (`domutils`) to the SCA baseline until `2027-03-31` | The fixed `4.1.x` is ESM-only and breaks `css-select` in `react-native-svg` | S7.1 |
 | `2026-12-22` | claude | Three `gemini` audit attempts ended without a verdict (`exit 7`) | The reviewer asked for tools outside its headless allowlist (`mcp`, `read_file`) and was denied; permissions were not widened | Verify |
+| `2026-12-22` | claude | Audit with `claude` (`opus`, effort `high`) returned `FAIL`; all four blocking findings addressed | Fixed: Web font fallback and negative wallet values, both with tests. Evidence added: `evidence/` for `S7.2`, scan output passed with `--evidence` for `S7.1`. The human chose this reviewer after `gemini` gave no verdict | Verify |
+| `2026-12-22` | claude | Non-blocking findings fixed: TNA with a decimal point, resize test for `S3.3`, full-bleed app icon, `docs/error-log.md` entry | - | Verify |
+| `2026-12-22` | claude | New and edit movement stay full screen on desktop, without the sidebar | They were root Stack screens before this change, and `auth-guard.test.tsx` fixes that route list (`S2.4`) | S3.1 |
+| `2026-12-22` | claude | Files changed outside the spec Surfaces list: `src/store/useSecurityStore.ts` (prompt text only), `.github/sca-baseline.json`, `src/utils/date.ts`, `src/types/theme.ts` | The approved spec was not edited after approval | - |

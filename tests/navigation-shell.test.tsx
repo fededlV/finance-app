@@ -1,6 +1,6 @@
 import React from 'react';
 import { Dimensions, Platform } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import TabsLayout from '../app/(tabs)/_layout';
 import { useAuthStore } from '../src/store/useAuthStore';
 
@@ -110,5 +110,20 @@ describe('navigation shell (S3)', () => {
     mockActive = 'nueva-billetera';
     await render(<TabsLayout />);
     expect(screen.queryByTestId('mobile-tab-bar')).toBeNull();
+  });
+
+  it('swaps the navigation and keeps the route when the window is resized (S3.3)', async () => {
+    const active = () => screen.getByRole('tab', { selected: true }).props.accessibilityLabel;
+    setup('web', 1440);
+    mockActive = 'resumen';
+    await render(<TabsLayout />);
+    expect(screen.getByTestId('web-sidebar')).toBeTruthy();
+    expect(active()).toBe('Análisis');
+
+    await act(async () => setup('web', 1023));
+    expect(screen.queryByTestId('web-sidebar')).toBeNull();
+    expect(screen.getByTestId('mobile-tab-bar')).toBeTruthy();
+    expect(active()).toBe('Análisis');
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
