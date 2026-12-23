@@ -1,10 +1,14 @@
 import React, { useEffect } from 'react';
-import { BackHandler, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useSecurityStore } from '../../store/useSecurityStore';
+import { useThemeColors } from '../../theme/useThemeColors';
+import { Button } from '../ui/Button';
+import { PajaritoLogo } from '../ui/PajaritoLogo';
 
 /** Opaque gate shown over the mounted app while the biometric lock is active. */
 export const AppLockOverlay: React.FC = () => {
+  const colors = useThemeColors();
   const unlock = useSecurityStore((s) => s.unlock);
   const isPrompting = useSecurityStore((s) => s.isPrompting);
   const logout = useAuthStore((s) => s.logout);
@@ -21,28 +25,29 @@ export const AppLockOverlay: React.FC = () => {
   }, [unlock]);
 
   return (
-    <View testID="app-lock-overlay" accessibilityViewIsModal style={styles.overlay}>
-      <Text className="text-white text-3xl font-extrabold tracking-tight">MisFinanzas</Text>
-      <Text className="text-zinc-400 text-sm text-center mt-2 mb-8">
+    <View
+      testID="app-lock-overlay"
+      accessibilityViewIsModal
+      style={[styles.overlay, { backgroundColor: colors.canvas }]}
+    >
+      <PajaritoLogo height={44} />
+      <Text className="mb-8 mt-4 text-center font-normal text-[15px] text-ink-secondary">
         La app está bloqueada. Confirmá tu identidad para continuar.
       </Text>
-      <Pressable
-        testID="lock-unlock-button"
-        accessibilityRole="button"
-        disabled={isPrompting}
-        onPress={() => void unlock()}
-        className="w-full max-w-md h-12 rounded-2xl bg-[#2D6A4F] items-center justify-center mb-3"
-      >
-        <Text className="text-white font-bold">Desbloquear</Text>
-      </Pressable>
-      <Pressable
-        testID="lock-logout-button"
-        accessibilityRole="button"
-        onPress={() => void logout()}
-        className="w-full max-w-md h-12 rounded-2xl bg-zinc-900 border border-zinc-800 items-center justify-center"
-      >
-        <Text className="text-zinc-300 font-semibold">Cerrar sesión</Text>
-      </Pressable>
+      <View className="w-full max-w-md gap-3">
+        <Button
+          testID="lock-unlock-button"
+          label="Desbloquear"
+          disabled={isPrompting}
+          onPress={() => void unlock()}
+        />
+        <Button
+          testID="lock-logout-button"
+          label="Cerrar sesión"
+          variant="secondary"
+          onPress={() => void logout()}
+        />
+      </View>
     </View>
   );
 };
@@ -53,7 +58,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 1000,
     elevation: 1000,
-    backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,

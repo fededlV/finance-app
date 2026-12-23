@@ -1,16 +1,37 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Platform, Switch, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { type BiometricAvailability, getBiometricAvailability } from '../../services/biometrics';
 import { useSecurityStore } from '../../store/useSecurityStore';
+import { useThemeColors } from '../../theme/useThemeColors';
+import { Icon, type IconName } from '../ui/Icon';
 import { notifyMessage } from '../../utils/platform';
 
-interface SettingSwitchProps {
-  testID: string;
+interface SettingRowProps {
   title: string;
   description: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
+  children: React.ReactNode;
+}
+
+function SettingRow({ title, description, icon, children }: SettingRowProps) {
+  const colors = useThemeColors();
+  return (
+    <View className="flex-row items-center gap-3 rounded-2xl bg-raised p-4">
+      <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-subtle">
+        <Icon name={icon} size={20} color={colors.brand} />
+      </View>
+      <View className="flex-1">
+        <Text className="font-medium text-[15px] text-ink">{title}</Text>
+        <Text className="font-normal text-[13px] text-ink-secondary">{description}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+interface SettingSwitchProps extends Omit<SettingRowProps, 'children'> {
+  testID: string;
   value: boolean;
   disabled?: boolean;
   onValueChange: (value: boolean) => void;
@@ -18,31 +39,24 @@ interface SettingSwitchProps {
 
 function SettingSwitch({
   testID,
-  title,
-  description,
-  icon,
   value,
   disabled = false,
   onValueChange,
+  ...row
 }: SettingSwitchProps) {
+  const colors = useThemeColors();
   return (
-    <View className="flex-row items-center p-4 rounded-2xl mb-2 bg-gray-50 dark:bg-zinc-900">
-      <View className="w-10 h-10 rounded-full items-center justify-center bg-gray-200 dark:bg-zinc-800">
-        <Ionicons name={icon} size={20} color="#666" />
-      </View>
-      <View className="flex-1 mx-3">
-        <Text className="font-semibold text-gray-700 dark:text-zinc-300">{title}</Text>
-        <Text className="text-xs text-gray-500 dark:text-zinc-500 mt-0.5">{description}</Text>
-      </View>
+    <SettingRow {...row}>
       <Switch
         testID={testID}
-        accessibilityLabel={title}
+        accessibilityLabel={row.title}
         value={value}
         disabled={disabled}
         onValueChange={onValueChange}
-        trackColor={{ true: '#2D6A4F' }}
+        trackColor={{ true: colors['brand-fill'], false: colors['ink-tertiary'] }}
+        thumbColor={colors['on-brand']}
       />
-    </View>
+    </SettingRow>
   );
 }
 
@@ -101,7 +115,7 @@ function BiometricLockSetting() {
       testID="biometric-lock-switch"
       title="Bloqueo biométrico"
       description={hint ?? 'Pedí huella o rostro al abrir la app.'}
-      icon="finger-print-outline"
+      icon="fingerprint"
       value={lockEnabled}
       disabled={hint !== null}
       onValueChange={(value) => void handleChange(value)}
@@ -114,16 +128,28 @@ export function SecuritySettings() {
   const togglePrivacyMode = useSecurityStore((s) => s.togglePrivacyMode);
 
   return (
-    <View className="mb-6">
+    <View className="gap-2">
       <SettingSwitch
         testID="privacy-switch"
         title="Modo privacidad"
         description="Ocultá los montos en toda la app."
-        icon="eye-off-outline"
+        icon="eye"
         value={privacyMode}
         onValueChange={togglePrivacyMode}
       />
-      {Platform.OS !== 'web' && <BiometricLockSetting />}
+      {Platform.OS === 'web' ? null : (
+        <>
+          <BiometricLockSetting />
+          {/* ADR 0003: always on, so there is no control to switch it off */}
+          <SettingRow
+            title="Protección de capturas"
+            description="Bloquea capturas de pantalla y la vista previa de la app."
+            icon="lock"
+          >
+            <Text className="font-semibold text-xs text-income-text">Siempre activa</Text>
+          </SettingRow>
+        </>
+      )}
     </View>
   );
 }
