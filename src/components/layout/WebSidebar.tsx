@@ -6,7 +6,13 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useThemeColors } from '../../theme/useThemeColors';
 import { Icon } from '../ui/Icon';
 import { PajaritoLogo } from '../ui/PajaritoLogo';
-import { NAV_ITEMS, NEW_MOVEMENT_ROUTE, getActiveRoute, pressTab } from './navigation';
+import {
+  NAV_ITEMS,
+  NEW_MOVEMENT_ROUTE,
+  NEW_WALLET_ROUTE,
+  getActiveRoute,
+  pressTab,
+} from './navigation';
 
 function UserFooter() {
   const user = useAuthStore((state) => state.user);
@@ -34,7 +40,8 @@ function UserFooter() {
 export function WebSidebar(props: BottomTabBarProps) {
   const router = useRouter();
   const colors = useThemeColors();
-  const activeRoute = getActiveRoute(props);
+  const current = getActiveRoute(props);
+  const activeRoute = current === NEW_WALLET_ROUTE ? 'billeteras' : current;
 
   return (
     <View

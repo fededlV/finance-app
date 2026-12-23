@@ -6,7 +6,14 @@ import { useAuthStore } from '../src/store/useAuthStore';
 
 const mockNavigate = jest.fn();
 const mockPush = jest.fn();
-const mockRoutes = ['index', 'transacciones', 'billeteras', 'resumen', 'configuracion'];
+const mockRoutes = [
+  'index',
+  'transacciones',
+  'billeteras',
+  'resumen',
+  'configuracion',
+  'nueva-billetera',
+];
 let mockActive = 'index';
 
 jest.mock('expo-router', () => {
@@ -72,6 +79,7 @@ describe('navigation shell (S3)', () => {
   it.each([
     ['web', 1440, 'resumen', 'Análisis'],
     ['web', 1440, 'billeteras', 'Billeteras'],
+    ['web', 1440, 'nueva-billetera', 'Billeteras'],
     ['android', 375, 'resumen', 'Análisis'],
     ['android', 375, 'billeteras', 'Inicio'],
   ])('on %s at %i px marks only the tab for %s', async (os, width, active, label) => {
@@ -95,5 +103,12 @@ describe('navigation shell (S3)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Nuevo movimiento' }));
     expect(mockPush).toHaveBeenCalledWith('/agregar-transaccion');
+  });
+
+  it('hides the bottom bar on the full-screen wallet form', async () => {
+    setup('android', 375);
+    mockActive = 'nueva-billetera';
+    await render(<TabsLayout />);
+    expect(screen.queryByTestId('mobile-tab-bar')).toBeNull();
   });
 });

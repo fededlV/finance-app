@@ -24,7 +24,8 @@
     "savings-subtle": "#fff3c9",
     "usd": "#2f6fdb",
     "usd-text": "#2464cf",
-    "usd-subtle": "#dcebff"
+    "usd-subtle": "#dcebff",
+    "scrim": "#000000"
   },
   "dark": {
     "canvas": "#0b0909",
@@ -51,6 +52,7 @@
     "savings-subtle": "#332608",
     "usd": "#6aaeff",
     "usd-text": "#6aaeff",
-    "usd-subtle": "#0d2240"
+    "usd-subtle": "#0d2240",
+    "scrim": "#000000"
   }
 }

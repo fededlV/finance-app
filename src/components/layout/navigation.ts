@@ -15,6 +15,9 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'configuracion', label: 'Ajustes', icon: 'settings' },
 ];
 
+/** Full-screen form that belongs to Billeteras and has no tab of its own */
+export const NEW_WALLET_ROUTE = 'nueva-billetera';
+
 export const NEW_MOVEMENT_ROUTE = '/agregar-transaccion';
 
 export const getActiveRoute = ({ state }: Pick<BottomTabBarProps, 'state'>): string =>

@@ -4,7 +4,13 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useRouter } from 'expo-router';
 import { useThemeColors } from '../../theme/useThemeColors';
 import { Icon } from '../ui/Icon';
-import { NAV_ITEMS, NEW_MOVEMENT_ROUTE, getActiveRoute, pressTab } from './navigation';
+import {
+  NAV_ITEMS,
+  NEW_MOVEMENT_ROUTE,
+  NEW_WALLET_ROUTE,
+  getActiveRoute,
+  pressTab,
+} from './navigation';
 
 const MOBILE_ITEMS = NAV_ITEMS.filter(({ route }) => route !== 'billeteras');
 
@@ -14,6 +20,10 @@ export function MobileTabBar(props: BottomTabBarProps) {
   const current = getActiveRoute(props);
   // Billeteras has no tab on narrow layouts: it opens from Inicio
   const activeRoute = current === 'billeteras' ? 'index' : current;
+
+  if (current === NEW_WALLET_ROUTE) {
+    return null;
+  }
 
   const renderTab = ({ route, label, icon }: (typeof NAV_ITEMS)[number]) => {
     const isActive = route === activeRoute;

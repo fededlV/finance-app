@@ -210,11 +210,11 @@
   - `app/_layout.tsx`
   - matching files under `tests/`
 - **Acceptance Criteria:**
-  - [ ] RED test written and observed failing.
-  - [ ] Minimal implementation passes tests GREEN.
-  - [ ] Verification command exits `0`.
+  - [x] RED test written and observed failing.
+  - [x] Minimal implementation passes tests GREEN.
+  - [x] Verification command exits `0`.
 - **Verification Command:** `make fmt && make lint && make test`
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### `T13`: `Docs & Final Gate`
 - **Covers Spec IDs:** `S1.4`, `S7.1`, `S7.2`

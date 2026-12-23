@@ -30,6 +30,7 @@
     --color-usd: 47 111 219;
     --color-usd-text: 36 100 207;
     --color-usd-subtle: 220 235 255;
+    --color-scrim: 0 0 0;
   }
 
   .dark:root {
@@ -58,6 +59,7 @@
     --color-usd: 106 174 255;
     --color-usd-text: 106 174 255;
     --color-usd-subtle: 13 34 64;
+    --color-scrim: 0 0 0;
   }
 
   body {
