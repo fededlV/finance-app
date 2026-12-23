@@ -2,10 +2,13 @@ import * as SecureStore from 'expo-secure-store';
 import {
   BIOMETRIC_LOCK_KEY,
   PRIVACY_MODE_KEY,
+  THEME_KEY,
   getBiometricLockEnabled,
   getPrivacyMode,
+  getThemePreference,
   setBiometricLockEnabled,
   setPrivacyMode,
+  setThemePreference,
 } from '../src/services/preferencesStore';
 
 const mockStore = new Map<string, string>();
@@ -75,5 +78,25 @@ describe.each([
 
     deleteItem.mockRejectedValueOnce(new Error('delete failed'));
     await expect(set(false)).rejects.toThrow('delete failed');
+  });
+});
+
+describe('preferencesStore native: theme (S1.3)', () => {
+  beforeEach(() => {
+    mockStore.clear();
+  });
+
+  it.each(['light', 'dark', 'system'] as const)('round-trips %s', async (theme) => {
+    await setThemePreference(theme);
+    expect(setItem).toHaveBeenCalledWith(THEME_KEY, theme);
+    await expect(getThemePreference()).resolves.toBe(theme);
+  });
+
+  it('falls back to system for missing, invalid, or unreadable values', async () => {
+    await expect(getThemePreference()).resolves.toBe('system');
+    mockStore.set(THEME_KEY, 'sepia');
+    await expect(getThemePreference()).resolves.toBe('system');
+    getItem.mockRejectedValueOnce(new Error('Keystore failure'));
+    await expect(getThemePreference()).resolves.toBe('system');
   });
 });

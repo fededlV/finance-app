@@ -25,11 +25,11 @@
   - `package-lock.json`
   - matching files under `tests/`
 - **Acceptance Criteria:**
-  - [ ] RED test written and observed failing.
-  - [ ] Minimal implementation passes tests GREEN.
-  - [ ] Verification command exits `0`.
+  - [x] RED test written and observed failing.
+  - [x] Minimal implementation passes tests GREEN.
+  - [x] Verification command exits `0`.
 - **Verification Command:** `make fmt && make lint && make test && make scan`
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### `T2`: `Brand Identity & Assets`
 - **Covers Spec IDs:** `S2.1`, `S2.2`
