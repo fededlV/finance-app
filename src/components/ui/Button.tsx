@@ -46,14 +46,14 @@ export const Button: React.FC<Props> = ({
       accessibilityState={{ disabled: isBlocked, busy: loading }}
       disabled={isBlocked}
       onPress={onPress}
-      className={`h-14 items-center justify-center rounded-2xl px-6 active:opacity-80 ${CONTAINER[variant]} ${
+      className={`min-h-14 items-center justify-center rounded-2xl px-6 py-2 active:opacity-80 ${CONTAINER[variant]} ${
         isBlocked ? 'opacity-60' : ''
       } ${className}`}
     >
       {loading ? (
         <ActivityIndicator color={variant === 'primary' ? colors['on-brand'] : colors.brand} />
       ) : (
-        <Text className={`font-semibold text-base ${LABEL[variant]}`}>{label}</Text>
+        <Text className={`text-center font-semibold text-base ${LABEL[variant]}`}>{label}</Text>
       )}
     </Pressable>
   );

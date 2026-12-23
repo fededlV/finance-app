@@ -139,7 +139,7 @@ export function MovimientoForm({
                         accessibilityLabel={cat.nombre}
                         aria-selected={isSelected}
                         onPress={() => onChange({ categoria: catKey })}
-                        className={`h-12 w-[48%] flex-row items-center gap-2 rounded-2xl border px-3.5 ${
+                        className={`h-12 w-[48%] flex-row items-center gap-1.5 rounded-2xl border px-2.5 ${
                           isSelected ? 'border-brand bg-brand-subtle' : 'border-line bg-surface'
                         }`}
                       >
@@ -150,7 +150,7 @@ export function MovimientoForm({
                         />
                         <Text
                           numberOfLines={1}
-                          className={`flex-1 font-semibold text-sm ${
+                          className={`flex-1 font-semibold text-[13px] ${
                             isSelected ? 'text-brand-text' : 'text-ink-secondary'
                           }`}
                         >

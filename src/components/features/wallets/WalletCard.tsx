@@ -36,9 +36,7 @@ export function WalletCard({ wallet, index }: Props) {
           <Text numberOfLines={1} className="font-medium text-[15px] text-ink">
             {wallet.nombre}
           </Text>
-          <Text numberOfLines={1} className="font-normal text-[13px] text-ink-secondary">
-            {wallet.detalle}
-          </Text>
+          <Text className="font-normal text-[13px] text-ink-secondary">{wallet.detalle}</Text>
           {wallet.tope === null ? null : (
             <MoneyText
               cents={wallet.tope}

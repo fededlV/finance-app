@@ -45,18 +45,19 @@ function BalancePill({ label, monto, icon, onPress }: PillProps) {
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="flex-1 flex-row items-center gap-2.5 rounded-2xl bg-on-brand/[0.08] px-3 py-2.5 active:opacity-80"
+      className="flex-1 rounded-2xl bg-on-brand/[0.08] px-3 py-2.5 active:opacity-80"
     >
-      <Icon name={icon} size={16} color={colors['on-brand']} />
-      <View className="flex-1">
+      <View className="flex-row items-center gap-1.5">
+        <Icon name={icon} size={16} color={colors['on-brand']} />
         <Text className="font-normal text-[13px] text-on-brand">{label}</Text>
-        <MoneyText
-          cents={monto}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          className="font-medium text-[15px] text-on-brand"
-        />
       </View>
+      {/* Web ignores adjustsFontSizeToFit, so the amount gets the full width */}
+      <MoneyText
+        cents={monto}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        className="font-medium text-[15px] text-on-brand"
+      />
     </Pressable>
   );
 }

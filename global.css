@@ -5,6 +5,7 @@
 /* Same values as src/theme/palette.json, checked by tests/theme-tokens.test.ts */
 @layer base {
   :root {
+    color-scheme: light;
     --color-canvas: 251 248 248;
     --color-surface: 255 255 255;
     --color-raised: 245 241 241;
@@ -34,6 +35,7 @@
   }
 
   .dark:root {
+    color-scheme: dark;
     --color-canvas: 11 9 9;
     --color-surface: 20 17 18;
     --color-raised: 26 23 24;

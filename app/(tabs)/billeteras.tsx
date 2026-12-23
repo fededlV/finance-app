@@ -77,7 +77,7 @@ export default function BilleterasScreen() {
             <Text accessibilityRole="header" className="font-bold text-[28px] text-ink">
               Billeteras
             </Text>
-            <Button label="Agregar billetera" onPress={openForm} className="h-11" />
+            <Button label="Agregar billetera" onPress={openForm} />
           </View>
           <DemoBadge />
           {renderContent()}
