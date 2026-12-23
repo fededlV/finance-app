@@ -31,6 +31,7 @@
 | audit-r3 | gemini | gemini-4-carbon-high | 8b57276c-acb4-4017-8ec4-f7664c6adeba | - | 2026-12-22 |
 | audit-r4 | claude | opus | c5e6ac8b-428a-4b90-b66b-14aa668914f4 | - | 2026-12-22 |
 | audit-r5 | claude | opus | a09618b7-f6e8-4ca4-a332-2d2cd20c1e8e | - | 2026-12-22 |
+| audit-r6 | claude | opus | f0796721-0410-4450-b526-911230801440 | - | 2026-12-22 |
 
 ---
 
@@ -43,6 +44,7 @@
 | audit-r3 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
 | audit-r4 | reviewer/adversarial-diff-review@v5 | - | opus | - | FAIL |
 | audit-r5 | reviewer/adversarial-diff-review@v5 | - | opus | - | PASS |
+| audit-r6 | reviewer/adversarial-diff-review@v5 | - | opus | - | PASS |
 
 ---
 
@@ -64,3 +66,5 @@
 | `2026-12-22` | claude | New and edit movement stay full screen on desktop, without the sidebar | They were root Stack screens before this change, and `auth-guard.test.tsx` fixes that route list (`S2.4`) | S3.1 |
 | `2026-12-22` | claude | Files changed outside the spec Surfaces list: `src/store/useSecurityStore.ts` (prompt text only), `.github/sca-baseline.json`, `src/utils/date.ts`, `src/types/theme.ts` | The approved spec was not edited after approval | - |
 | `2026-12-22` | claude | After the `PASS` of audit-r5, two of its non-blocking bugs were fixed: the wallet form kept the last saved values on mobile, and the Inicio shortcuts did not change the Movimientos filter once it was mounted | Both have tests that failed first. The second bug was already on `main`. Edit movement captures added | Verify |
+| `2026-12-22` | claude | After the `PASS` of audit-r6, its new non-blocking bug was fixed: the Movimientos tab reset the filter | Introduced by the shortcut fix. Checked with tests and with the real router in Chrome at 1440 and 375 px | Verify |
+| `2026-12-22` | claude | `docs/error-log.md` also changed outside the spec Surfaces list | `AGENTS.md` asks for the entry | - |
