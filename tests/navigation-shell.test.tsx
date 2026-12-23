@@ -21,7 +21,11 @@ jest.mock('expo-router', () => {
     tabBar({
       state: {
         index: mockRoutes.indexOf(mockActive),
-        routes: mockRoutes.map((name) => ({ key: name, name })),
+        routes: mockRoutes.map((name) => ({
+          key: name,
+          name,
+          params: name === 'transacciones' ? { tipo: 'ingreso' } : undefined,
+        })),
       },
       navigation: { navigate: mockNavigate, emit: () => ({ defaultPrevented: false }) },
       insets: { top: 0, bottom: 0, left: 0, right: 0 },
@@ -99,7 +103,7 @@ describe('navigation shell (S3)', () => {
     await render(<TabsLayout />);
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
-    expect(mockNavigate).toHaveBeenCalledWith('transacciones');
+    expect(mockNavigate).toHaveBeenCalledWith('transacciones', { tipo: 'ingreso' });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Nuevo movimiento' }));
     expect(mockPush).toHaveBeenCalledWith('/agregar-transaccion');
@@ -110,6 +114,17 @@ describe('navigation shell (S3)', () => {
     mockActive = 'nueva-billetera';
     await render(<TabsLayout />);
     expect(screen.queryByTestId('mobile-tab-bar')).toBeNull();
+  });
+
+  it.each([
+    ['web', 1440],
+    ['android', 375],
+  ])('ignores a press on the active tab on %s', async (os, width) => {
+    setup(os, width);
+    mockActive = 'transacciones';
+    await render(<TabsLayout />);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('swaps the navigation and keeps the route when the window is resized (S3.3)', async () => {

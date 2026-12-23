@@ -29,7 +29,9 @@ export const pressTab = ({ state, navigation }: BottomTabBarProps, name: string)
     return;
   }
   const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-  if (!event.defaultPrevented) {
-    navigation.navigate(name);
+  const isFocused = state.routes[state.index].key === route.key;
+  if (!isFocused && !event.defaultPrevented) {
+    // Navigating without params would clear them, and Movimientos keeps its filter there
+    navigation.navigate(name, route.params);
   }
 };
