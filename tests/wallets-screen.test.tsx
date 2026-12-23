@@ -218,7 +218,9 @@ describe('Inicio with sample wallets (S6.5, D4)', () => {
     const amounts = screen.getAllByText(/^\$ /).map((node) => node.props.children);
     expect(amounts).toEqual(['$ 9.876,54', '$ 8.765,43', '$ 7.654,32', '$ 6.543,21']);
 
-    await fireEvent.press(screen.getByRole('button', { name: /^Billeteras/ }));
+    const card = screen.getByRole('button', { name: /^Billeteras/ });
+    expect(card.props.accessibilityLabel).toContain(DEMO);
+    await fireEvent.press(card);
     expect(mockPush).toHaveBeenCalledWith('/billeteras');
   });
 });

@@ -1,10 +1,11 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useWalletsStore } from '../../../store/useWalletsStore';
 import { useThemeColors } from '../../../theme/useThemeColors';
 import { formatTna, summarizeWallets } from '../../../utils/yield';
 import { Icon } from '../../ui/Icon';
-import { DemoBadge } from './DemoBadge';
+import { DEMO_LABEL, DemoBadge } from './DemoBadge';
 import { useLoadedWallets } from './useLoadedWallets';
 
 /** Shows no amounts, so sample money never sits next to real balances */
@@ -12,6 +13,7 @@ export function WalletsHomeCard() {
   const router = useRouter();
   const colors = useThemeColors();
   const { wallets, status } = useLoadedWallets();
+  const isDemo = useWalletsStore((state) => state.isDemo);
   const summary =
     status === 'ready' && wallets.length > 0
       ? `${wallets.length} billeteras · ${formatTna(summarizeWallets(wallets).tnaPromedioBps)} TNA prom.`
@@ -20,7 +22,7 @@ export function WalletsHomeCard() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Billeteras. ${summary}`}
+      accessibilityLabel={`Billeteras. ${summary}${isDemo ? `. ${DEMO_LABEL}` : ''}`}
       onPress={() => router.push('/billeteras')}
       className="flex-row items-center gap-3 rounded-[20px] border border-line bg-surface p-3.5 active:opacity-80"
     >
