@@ -51,6 +51,7 @@ jest.mock('expo-local-authentication', () => ({
 
 jest.mock('../src/services/api', () => ({
   api: { getAhorros: jest.fn(), getResumen: jest.fn() },
+  setUnauthorizedHandler: jest.fn(),
   NetworkError: class NetworkError extends Error {},
 }));
 
