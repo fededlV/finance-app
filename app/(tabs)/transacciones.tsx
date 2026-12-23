@@ -45,9 +45,8 @@ export default function TransaccionesScreen() {
   const storeCategorias = useFinanceStore((state) => state.categorias);
 
   // Tab activa: 'gasto' | 'ingreso' | 'ahorro'
-  const [activeTab, setActiveTab] = useState<TipoTransaccion>(
-    (params.tipo as TipoTransaccion) || 'gasto',
-  );
+  // The route param owns the filter: tabs stay mounted, so local state would ignore Inicio shortcuts
+  const activeTab = TIPOS.find(({ value }) => value === params.tipo)?.value ?? 'gasto';
 
   // Filtros locales
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<string | null>(null);
@@ -111,7 +110,7 @@ export default function TransaccionesScreen() {
   };
 
   const selectTipo = (tipo: TipoTransaccion) => {
-    setActiveTab(tipo);
+    router.setParams({ tipo });
     setCategoriaSeleccionada(null); // Resetear filtro de categoría
   };
 

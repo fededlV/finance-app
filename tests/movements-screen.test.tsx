@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import TransaccionesScreen from '../app/(tabs)/transacciones';
 import ResumenScreen from '../app/(tabs)/resumen';
 import { useFinanceStore } from '../src/store/useFinanceStore';
@@ -19,10 +19,22 @@ jest.mock('@expo/vector-icons', () => {
   Ionicons.glyphMap = {};
   return { Ionicons };
 });
-jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: jest.fn() }),
-  useLocalSearchParams: () => ({}),
-}));
+let mockSetParams: (params: { tipo?: string }) => void = () => undefined;
+jest.mock('expo-router', () => {
+  const ReactMod = require('react') as typeof React;
+  return {
+    useRouter: () => ({
+      push: mockPush,
+      back: jest.fn(),
+      setParams: (params: { tipo?: string }) => mockSetParams(params),
+    }),
+    useLocalSearchParams: () => {
+      const [params, setParams] = ReactMod.useState<{ tipo?: string }>({});
+      mockSetParams = setParams;
+      return params;
+    },
+  };
+});
 jest.mock('@react-navigation/native', () => ({ useFocusEffect: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -65,6 +77,22 @@ describe('Movimientos (S4.1)', () => {
     await fireEvent.changeText(screen.getByLabelText('Buscar por descripción'), 'zzz');
     expect(screen.queryByText('Sueldo')).toBeNull();
     expect(screen.getByText('No hay movimientos')).toBeTruthy();
+  });
+
+  it('follows the Inicio shortcuts while it stays mounted', async () => {
+    const selected = () => screen.getByRole('tab', { selected: true }).props.accessibilityLabel;
+    await render(<TransaccionesScreen />);
+    await act(async () => mockSetParams({ tipo: 'ingreso' }));
+    expect(selected()).toBe('Ingresos');
+
+    // The same shortcut must work again after a manual change
+    await fireEvent.press(screen.getByRole('tab', { name: 'Gastos' }));
+    expect(selected()).toBe('Gastos');
+    await act(async () => mockSetParams({ tipo: 'ingreso' }));
+    expect(selected()).toBe('Ingresos');
+
+    await act(async () => mockSetParams({ tipo: 'unknown' }));
+    expect(selected()).toBe('Gastos');
   });
 
   it('deletes only after a confirmation that also works on Web', async () => {
