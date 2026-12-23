@@ -205,7 +205,7 @@
 - **Route:** `worker`
 - **Risk Tier:** `medium`
 - **Target Modules / Files:**
-  - `app/nueva-billetera.tsx`
+  - `app/(tabs)/nueva-billetera.tsx`
   - `src/components/features/wallets/**`
   - `app/_layout.tsx`
   - matching files under `tests/`
@@ -227,8 +227,8 @@
   - `docs/adr/0004-design-tokens-and-wallets-adapter.md`
   - matching files under `tests/`
 - **Acceptance Criteria:**
-  - [ ] RED test written and observed failing.
-  - [ ] Minimal implementation passes tests GREEN.
+  - [x] RED test written and observed failing.
+  - [x] Minimal implementation passes tests GREEN.
   - [ ] Verification command exits `0`.
 - **Verification Command:** `make fmt && make lint && make test && make scan && make build`
-- **Status:** `[ ] pending`
+- **Status:** `[ ] blocked` (`make scan` fails on `GHSA-67qx-9g9r-35qr`, already on `main`; the baseline change needs human approval. Every other gate passes.)
