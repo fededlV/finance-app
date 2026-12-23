@@ -1,6 +1,5 @@
 /**
  * Propósito: Renderizar una fila de transacción individual.
- * Soporta modo claro/oscuro dinámico.
  */
 
 import React from 'react';
@@ -8,7 +7,15 @@ import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Transaccion } from '../../types';
 import { getCategoriaDisplay, isOtrosCategory, useFinanceStore } from '../../store/useFinanceStore';
+import { useThemeColors } from '../../theme/useThemeColors';
+import { formatShortDate } from '../../utils/date';
 import { MoneyText } from './MoneyText';
+
+const TONES = {
+  ingreso: { chip: 'bg-income-subtle', icon: 'income', amount: 'text-income-text' },
+  gasto: { chip: 'bg-expense-subtle', icon: 'expense', amount: 'text-ink' },
+  ahorro: { chip: 'bg-savings-subtle', icon: 'savings', amount: 'text-savings-text' },
+} as const;
 
 interface Props {
   transaccion: Transaccion;
@@ -21,6 +28,7 @@ const resolveIoniconName = (name: string): keyof typeof Ionicons.glyphMap => {
 };
 
 const TransaccionItem: React.FC<Props> = ({ transaccion }) => {
+  const colors = useThemeColors();
   const categorias = useFinanceStore((state) => state.categorias);
   const categoria = getCategoriaDisplay(transaccion.categoria, categorias);
   const customCategoryLabel =
@@ -28,42 +36,26 @@ const TransaccionItem: React.FC<Props> = ({ transaccion }) => {
       ? transaccion.nota
       : null;
 
-  const getMontoColor = () => {
-    switch (transaccion.tipo) {
-      case 'ingreso':
-        return '#27500A';
-      case 'gasto':
-        return '#791F1F';
-      case 'ahorro':
-        return '#185FA5';
-      default:
-        return '#333';
-    }
-  };
+  const { chip, icon, amount } = TONES[transaccion.tipo];
 
   return (
-    <View className="flex-row items-center bg-gray-50 dark:bg-zinc-900/50 p-3 rounded-[20px] mb-2 border border-gray-100 dark:border-zinc-800">
-      <View className="w-11 h-11 rounded-full bg-gray-200 dark:bg-zinc-800 items-center justify-center">
-        <Ionicons name={resolveIoniconName(categoria.icono)} size={22} color="#666" />
+    <View className="flex-row items-center gap-3 px-1 py-3">
+      <View className={`h-11 w-11 items-center justify-center rounded-[14px] ${chip}`}>
+        <Ionicons name={resolveIoniconName(categoria.icono)} size={20} color={colors[icon]} />
       </View>
-      <View className="flex-1 ml-3">
-        <Text className="text-gray-900 dark:text-white font-semibold text-base" numberOfLines={1}>
+      <View className="flex-1 gap-0.5">
+        <Text className="font-medium text-[15px] text-ink" numberOfLines={1}>
           {transaccion.descripcion}
         </Text>
-        <Text className="text-gray-500 dark:text-zinc-500 text-xs">
-          {customCategoryLabel
-            ? `${transaccion.fecha} · ${customCategoryLabel}`
-            : transaccion.fecha}
+        <Text className="font-normal text-[13px] text-ink-secondary" numberOfLines={1}>
+          {`${customCategoryLabel ?? categoria.nombre} · ${formatShortDate(transaccion.fecha)}`}
         </Text>
       </View>
-      <View className="items-end">
-        <MoneyText
-          cents={transaccion.monto}
-          negative={transaccion.tipo === 'gasto'}
-          style={{ color: getMontoColor() }}
-          className="text-base font-bold"
-        />
-      </View>
+      <MoneyText
+        cents={transaccion.monto}
+        negative={transaccion.tipo === 'gasto'}
+        className={`font-bold text-[17px] ${amount}`}
+      />
     </View>
   );
 };
