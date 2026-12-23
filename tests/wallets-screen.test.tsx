@@ -136,6 +136,13 @@ describe('new wallet (S6.2, S6.3)', () => {
     ['an empty name', { 'Nombre de la billetera': '  ' }, 'Ingresá un nombre.'],
     ['an empty balance', { 'Saldo actual (ARS)': '' }, 'Ingresá un saldo de cero o más.'],
     ['a rate over 1000%', { 'TNA anual (%)': '1000,01' }, 'Ingresá una TNA entre 0% y 1000%.'],
+    ['a negative balance', { 'Saldo actual (ARS)': '-100' }, 'Ingresá un saldo de cero o más.'],
+    ['a negative rate', { 'TNA anual (%)': '-5' }, 'Ingresá una TNA entre 0% y 1000%.'],
+    [
+      'a negative cap',
+      { 'Tope remunerado (opcional)': '-100' },
+      'El tope tiene que ser mayor a cero.',
+    ],
     ['an empty rate', { 'TNA anual (%)': '' }, 'Ingresá una TNA entre 0% y 1000%.'],
     ['a cap of zero', { 'Tope remunerado (opcional)': '0' }, 'El tope tiene que ser mayor a cero.'],
   ])('rejects %s next to its field', async (_name, change, message) => {
@@ -146,6 +153,19 @@ describe('new wallet (S6.2, S6.3)', () => {
     await press('Guardar billetera');
     expect(screen.getByRole('alert')).toHaveTextContent(message);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['38.5', 3850],
+    ['38,55', 3855],
+    ['1000', 100000],
+  ])('reads the rate %s as %i basis points', async (text, bps) => {
+    const create = jest.fn(async () => undefined);
+    useWalletsStore.setState({ create });
+    await render(<NuevaBilleteraScreen />);
+    await fill({ ...VALID, 'TNA anual (%)': text });
+    await press('Guardar billetera');
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ tna_bps: bps }));
   });
 
   it('keeps the form open and explains a failed save', async () => {

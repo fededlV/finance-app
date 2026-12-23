@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useWalletsStore } from '../../../store/useWalletsStore';
 import { useThemeColors } from '../../../theme/useThemeColors';
-import { maskArgentineInput } from '../../../utils/currency';
 import { estimateYield, formatTna } from '../../../utils/yield';
 import { Button } from '../../ui/Button';
 import CategoriaChip from '../../ui/CategoriaChip';
@@ -10,11 +9,16 @@ import { Icon } from '../../ui/Icon';
 import { MoneyText } from '../../ui/MoneyText';
 import { TextField } from '../../ui/TextField';
 import { DemoBadge } from './DemoBadge';
-import { parseWalletForm, type WalletFormErrors, type WalletFormValues } from './walletForm';
+import {
+  maskAmount,
+  maskRate,
+  parseWalletForm,
+  type WalletFormErrors,
+  type WalletFormValues,
+} from './walletForm';
 
 const POPULAR_WALLETS = ['Naranja X', 'Mercado Pago', 'Ualá', 'Personal Pay', 'Cocos'];
 const EMPTY: WalletFormValues = { nombre: '', saldo: '', tna: '', tope: '' };
-const maskAmount = (text: string) => (text ? maskArgentineInput(text) : '');
 
 export function NewWalletForm({ onClose }: { onClose: () => void }) {
   const colors = useThemeColors();
@@ -101,7 +105,7 @@ export function NewWalletForm({ onClose }: { onClose: () => void }) {
         placeholder="Ej. 38,0"
         keyboardType="numeric"
         value={values.tna}
-        onChangeText={(text) => change('tna', maskAmount(text))}
+        onChangeText={(text) => change('tna', maskRate(text))}
         error={errors.tna}
       />
       <TextField
