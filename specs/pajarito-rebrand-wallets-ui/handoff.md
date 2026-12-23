@@ -11,8 +11,8 @@
 ## 1. Handoff Status
 
 - **Spec Status:** `Approved`
-- **Completed Tasks:** `T1-T12`
-- **Pending Tasks:** `T13` (blocked by `make scan`)
+- **Completed Tasks:** `T1-T13`
+- **Pending Tasks:** `None`
 
 ---
 
@@ -49,3 +49,4 @@
 | `2026-12-22` | claude | The amount regex in `privacy-mode.test.tsx` now ignores percentages | Inicio shows the average TNA (`34,78%`), which is a rate and not an amount; the masked amount count is unchanged | T11 |
 | `2026-12-22` | claude | Análisis draws its charts with SVG on Web and keeps `victory-native` on native | The browser check showed the whole screen crashing on Web with data (`CanvasKit is not defined`); `main` has the same chart code and never loads CanvasKit. Loading it would add 8 MB | S7.2 |
 | `2026-12-22` | claude | Visual check: 9 screens at 1440 and 375 px in Light and Dark, installed Chrome, stubbed API | Tab bar and sidebar swap at the breakpoint and keep the route (`S3.3`) | S7.2 |
+| `2026-12-22` | human | Approved adding `GHSA-67qx-9g9r-35qr` (`domutils`) to the SCA baseline until `2027-03-31` | The fixed `4.1.x` is ESM-only and breaks `css-select` in `react-native-svg` | S7.1 |
