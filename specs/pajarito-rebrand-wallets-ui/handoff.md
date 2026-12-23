@@ -43,6 +43,7 @@
 | Date | Actor | Decision | Rationale / Tradeoff | Ref |
 | :--- | :--- | :--- | :--- | :--- |
 | `2026-12-22` | claude | Tasks run inline, not in workers | Host does not allow subagents unless the user asks | - |
-| `2026-12-22` | claude | New wallet form is a modal inside Billeteras, not a route | A new root route would change the exact route assertion in `auth-guard.test.tsx` (`S2.4`) | T12 |
+| `2026-12-22` | claude | New wallet form is a hidden screen inside the `(tabs)` group, and a dialog on desktop Web | A root route would change the exact route assertion in `auth-guard.test.tsx` (`S2.4`), and a native `Modal` would draw above the app lock | T12 |
 | `2026-12-22` | claude | Dark brand buttons use `#d7263d` instead of Figma `#f03a4f` | White text needs 4,5:1 (`D7`) | T1 |
 | `2026-12-22` | claude | `make scan` fails on `GHSA-67qx-9g9r-35qr` (`domutils`) | Already present on `main` `f4b492c`; the baseline change needs human approval | S7.1 |
+| `2026-12-22` | claude | The amount regex in `privacy-mode.test.tsx` now ignores percentages | Inicio shows the average TNA (`34,78%`), which is a rate and not an amount; the masked amount count is unchanged | T11 |

@@ -179,7 +179,8 @@ describe('Inicio toggle (P1.3 S9)', () => {
     expect(toggle().props.accessibilityLabel).toBe('Mostrar montos');
     expectMasked(5);
     // FlatList keeps React elements in its props, so its tree cannot be serialized
-    expect(screen.queryAllByText(/\d,\d{2}/)).toHaveLength(0);
+    // Rates such as "34,78%" are not amounts and stay visible
+    expect(screen.queryAllByText(/\d,\d{2}(?!%)/)).toHaveLength(0);
     await waitFor(() => expect(SecureStore.setItemAsync).toHaveBeenCalledWith(PRIVACY_KEY, '1'));
 
     await fireEvent.press(toggle());

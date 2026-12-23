@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import SaldoCard from '../../src/components/features/SaldoCard';
+import { WalletsHomeCard } from '../../src/components/features/wallets/WalletsHomeCard';
 import { useIsDesktop } from '../../src/components/layout/useIsDesktop';
 import { Button } from '../../src/components/ui/Button';
 import { Icon, type IconName } from '../../src/components/ui/Icon';
@@ -146,6 +147,8 @@ function ListHeader({ balance, periodo }: { balance: Balance; periodo: Periodo |
           )}
         </View>
       </View>
+
+      <WalletsHomeCard />
 
       <View className="flex-row items-center justify-between">
         <Text accessibilityRole="header" className="font-semibold text-[17px] text-ink">
