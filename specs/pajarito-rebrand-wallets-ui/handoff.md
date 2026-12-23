@@ -33,6 +33,7 @@
 | audit-r5 | claude | opus | a09618b7-f6e8-4ca4-a332-2d2cd20c1e8e | - | 2026-12-22 |
 | audit-r6 | claude | opus | f0796721-0410-4450-b526-911230801440 | - | 2026-12-22 |
 | audit-r7 | claude | opus | 906f1c00-02e6-499a-8ee1-7a2b30502b20 | - | 2026-12-22 |
+| audit-r8 | gemini | gemini-4-carbon-high | 6e5fd300-3e18-4fd2-ae5e-fbe272934452 | - | 2026-12-22 |
 
 ---
 
@@ -47,6 +48,7 @@
 | audit-r5 | reviewer/adversarial-diff-review@v5 | - | opus | - | PASS |
 | audit-r6 | reviewer/adversarial-diff-review@v5 | - | opus | - | PASS |
 | audit-r7 | reviewer/adversarial-diff-review@v5 | - | opus | - | PASS |
+| audit-r8 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
 
 ---
 
@@ -72,3 +74,4 @@
 | `2026-12-22` | claude | `docs/error-log.md` also changed outside the spec Surfaces list | `AGENTS.md` asks for the entry | - |
 | `2026-12-22` | claude | `audit-r7` (`claude`) returned `PASS`, but `spec phase Complete` was refused | The gate requires a reviewer from another vendor than the author, so the spec stays in `Verify` | Verify |
 | `2026-12-22` | claude | The Inicio wallet card now announces the demo notice to screen readers | Last code finding of `audit-r7`, fixed after that audit with a test | D4 |
+| `2026-12-22` | claude | Fourth `gemini` audit attempt, on the final code, ended without a verdict (`exit 7`) | Same cause: the reviewer asks for an `mcp` tool that its headless mode denies. Blocked until the human decides how to fix the reviewer | Verify |
