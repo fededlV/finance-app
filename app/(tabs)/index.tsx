@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import { View, Text, FlatList, Pressable, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, FlatList, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,6 +27,7 @@ import type { TipoTransaccion } from '../../src/types';
 import type { Periodo } from '../../src/types/finance';
 import { maskArgentineInput, parseArgentineToCents } from '../../src/utils/currency';
 import { formatPeriodo } from '../../src/utils/date';
+import { notifyMessage } from '../../src/utils/platform';
 
 type Balance = ReturnType<typeof useDashboard>['balance'];
 
@@ -311,7 +312,7 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => {
               if (item.id.startsWith('i-') && !item.id.startsWith('i-db-')) {
-                Alert.alert(
+                notifyMessage(
                   'Información',
                   'El dinero inicial se edita configurando el período desde la pantalla de inicio.',
                 );

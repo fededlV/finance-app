@@ -1,10 +1,10 @@
 /**
- * Propósito: Botón de filtro horizontal para seleccionar categorías.
+ * Propósito: Botón de filtro horizontal para categorías y períodos.
  * Ubicación: src/components/ui/CategoriaChip.tsx
  */
 
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
 interface Props {
   label: string;
@@ -12,33 +12,21 @@ interface Props {
   onPress: () => void;
 }
 
-const CategoriaChip: React.FC<Props> = ({ label, activo, onPress }) => {
-  return (
-    <TouchableOpacity style={[styles.chip, activo && styles.chipActivo]} onPress={onPress}>
-      <Text style={[styles.label, activo && styles.labelActivo]}>{label}</Text>
-    </TouchableOpacity>
-  );
-};
-
-const styles = StyleSheet.create({
-  chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#E0E0E0',
-    marginRight: 8,
-  },
-  chipActivo: {
-    backgroundColor: '#2D6A4F',
-  },
-  label: {
-    fontSize: 14,
-    color: '#666',
-    fontWeight: '500',
-  },
-  labelActivo: {
-    color: '#FFF',
-  },
-});
+const CategoriaChip: React.FC<Props> = ({ label, activo, onPress }) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    aria-selected={activo}
+    onPress={onPress}
+    hitSlop={4}
+    className={`mr-2 h-9 justify-center rounded-full border px-4 active:opacity-80 ${
+      activo ? 'border-brand-fill bg-brand-fill' : 'border-line bg-surface'
+    }`}
+  >
+    <Text className={`font-semibold text-xs ${activo ? 'text-on-brand' : 'text-ink-secondary'}`}>
+      {label}
+    </Text>
+  </Pressable>
+);
 
 export default CategoriaChip;
