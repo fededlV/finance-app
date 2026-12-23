@@ -168,6 +168,16 @@ describe('new wallet (S6.2, S6.3)', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ tna_bps: bps }));
   });
 
+  it('starts empty again after a save, because the tab keeps the screen mounted', async () => {
+    await render(<NuevaBilleteraScreen />);
+    await fill(VALID);
+    await press('Guardar billetera');
+    expect(mockNavigate).toHaveBeenCalledWith('/billeteras');
+    for (const label of Object.keys(VALID)) {
+      expect(screen.getByLabelText(label).props.value).toBe('');
+    }
+  });
+
   it('keeps the form open and explains a failed save', async () => {
     useWalletsStore.setState({ create: jest.fn(async () => Promise.reject(new Error('x'))) });
     await render(<NuevaBilleteraScreen />);
