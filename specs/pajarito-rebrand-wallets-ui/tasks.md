@@ -123,11 +123,11 @@
   - `app/editar-transaccion.tsx`
   - matching files under `tests/`
 - **Acceptance Criteria:**
-  - [ ] RED test written and observed failing.
-  - [ ] Minimal implementation passes tests GREEN.
-  - [ ] Verification command exits `0`.
+  - [x] RED test written and observed failing.
+  - [x] Minimal implementation passes tests GREEN.
+  - [x] Verification command exits `0`.
 - **Verification Command:** `make fmt && make lint && make test`
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### `T8`: `Ajustes, Lock Overlay & Root States`
 - **Covers Spec IDs:** `S1.3`, `S4.1`
