@@ -2,7 +2,7 @@
 
 - **Spec:** `specs/pajarito-rebrand-wallets-ui/spec.md`
 - **Tasks:** `specs/pajarito-rebrand-wallets-ui/tasks.md`
-- **Current Phase:** `Build`
+- **Current Phase:** `Verify`
 - **Author Agent:** `claude`
 - **Created:** `2026-12-22`
 
