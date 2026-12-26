@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import AgregarTransaccionScreen from '../app/agregar-transaccion';
 import EditarTransaccionScreen from '../app/editar-transaccion';
 import { useFinanceStore } from '../src/store/useFinanceStore';
@@ -124,7 +124,9 @@ describe('edit movement (S4.1)', () => {
     await render(<EditarTransaccionScreen />);
     await press('button', 'Eliminar movimiento');
     expect(deleteTransaccion).not.toHaveBeenCalled();
-    await jest.mocked(confirmAction).mock.calls[0][3]();
+    await act(async () => {
+      await jest.mocked(confirmAction).mock.calls[0][3]();
+    });
     expect(deleteTransaccion).toHaveBeenCalledWith('a-7');
   });
 });
