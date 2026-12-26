@@ -8,3 +8,8 @@ updates:
       default-days: 7
     commit-message:
       prefix: "chore(ci)"
+    groups:
+      # CodeQL fails when its init and analyze steps run different versions.
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
