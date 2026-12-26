@@ -1,4 +1,7 @@
+import { parseThemePreference, type ThemePreference } from '../types/theme';
+
 export const PRIVACY_MODE_KEY = 'misfinanzas_privacy_mode';
+export const THEME_KEY = 'misfinanzas_theme';
 
 const ENABLED = '1';
 
@@ -32,4 +35,16 @@ export const setPrivacyMode = async (enabled: boolean): Promise<void> => {
   } catch {
     memoryFallback = enabled;
   }
+};
+
+export const getThemePreference = async (): Promise<ThemePreference> => {
+  try {
+    return parseThemePreference(window.localStorage.getItem(THEME_KEY));
+  } catch {
+    return 'system';
+  }
+};
+
+export const setThemePreference = async (theme: ThemePreference): Promise<void> => {
+  window.localStorage.setItem(THEME_KEY, theme);
 };

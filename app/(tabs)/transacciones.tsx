@@ -4,33 +4,37 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  ScrollView,
-  Pressable,
-  Alert,
-  ActivityIndicator,
-  TextInput,
-} from 'react-native';
+import { View, Text, FlatList, ScrollView, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import TransaccionItem from '../../src/components/ui/TransaccionItem';
 import CategoriaChip from '../../src/components/ui/CategoriaChip';
+import { SegmentedControl } from '../../src/components/ui/SegmentedControl';
+import { StatusMessage } from '../../src/components/ui/StatusMessage';
+import { TextField } from '../../src/components/ui/TextField';
+import { useIsDesktop } from '../../src/components/layout/useIsDesktop';
 import {
   DEFAULT_CATEGORIAS,
   normalizeCategoryKey,
   useFinanceStore,
 } from '../../src/store/useFinanceStore';
 import { TipoTransaccion } from '../../src/types';
-import { Periodo } from '../../src/types/finance';
+import { useThemeColors } from '../../src/theme/useThemeColors';
+import { formatPeriodo } from '../../src/utils/date';
+import { confirmAction, notifyMessage } from '../../src/utils/platform';
+
+const TIPOS = [
+  { value: 'gasto', label: 'Gastos' },
+  { value: 'ingreso', label: 'Ingresos' },
+  { value: 'ahorro', label: 'Ahorros' },
+] as const;
 
 export default function TransaccionesScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
+  const colors = useThemeColors();
+  const gutter = useIsDesktop() ? 36 : 16;
 
   const transacciones = useFinanceStore((state) => state.transacciones) ?? [];
   const deleteTransaccion = useFinanceStore((state) => state.deleteTransaccion);
@@ -41,9 +45,8 @@ export default function TransaccionesScreen() {
   const storeCategorias = useFinanceStore((state) => state.categorias);
 
   // Tab activa: 'gasto' | 'ingreso' | 'ahorro'
-  const [activeTab, setActiveTab] = useState<TipoTransaccion>(
-    (params.tipo as TipoTransaccion) || 'gasto',
-  );
+  // The route param owns the filter: tabs stay mounted, so local state would ignore Inicio shortcuts
+  const activeTab = TIPOS.find(({ value }) => value === params.tipo)?.value ?? 'gasto';
 
   // Filtros locales
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<string | null>(null);
@@ -82,216 +85,98 @@ export default function TransaccionesScreen() {
 
   const confirmDelete = (id: string) => {
     if (id.startsWith('i-') && !id.startsWith('i-db-')) {
-      Alert.alert(
+      notifyMessage(
         'Acción no permitida',
         'No se puede eliminar la transacción virtual de dinero inicial.',
       );
       return;
     }
 
-    Alert.alert('Eliminar registro', '¿Estás seguro de que querés eliminar este registro?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteTransaccion(id);
-          } catch (err) {
-            Alert.alert(
-              'Error',
-              err instanceof Error ? err.message : 'No se pudo eliminar la transacción.',
-            );
-          }
-        },
+    confirmAction(
+      'Eliminar registro',
+      '¿Estás seguro de que querés eliminar este registro?',
+      'Eliminar',
+      async () => {
+        try {
+          await deleteTransaccion(id);
+        } catch (err) {
+          notifyMessage(
+            'Error',
+            err instanceof Error ? err.message : 'No se pudo eliminar la transacción.',
+          );
+        }
       },
-    ]);
+    );
   };
 
-  const getTabTitle = () => {
-    switch (activeTab) {
-      case 'ingreso':
-        return 'Ingresos';
-      case 'ahorro':
-        return 'Ahorros';
-      default:
-        return 'Gastos';
-    }
-  };
-
-  const getPeriodLabel = (p: Periodo) => {
-    const meses = [
-      'Enero',
-      'Febrero',
-      'Marzo',
-      'Abril',
-      'Mayo',
-      'Junio',
-      'Julio',
-      'Agosto',
-      'Septiembre',
-      'Octubre',
-      'Noviembre',
-      'Diciembre',
-    ];
-    return `${meses[p.mes - 1]} ${p.anio}`;
+  const selectTipo = (tipo: TipoTransaccion) => {
+    router.setParams({ tipo });
+    setCategoriaSeleccionada(null); // Resetear filtro de categoría
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white dark:bg-black" edges={['top']}>
-      {/* Header */}
-      <View className="flex-row items-center p-5 bg-white dark:bg-black border-b border-gray-100 dark:border-zinc-800">
-        {params.tipo && (
-          <Pressable onPress={() => router.back()} className="mr-3 active:opacity-75">
-            <Ionicons name="arrow-back" size={24} className="text-gray-900 dark:text-white" />
-          </Pressable>
-        )}
-        <Text className="text-2xl font-bold text-gray-900 dark:text-white">{getTabTitle()}</Text>
-      </View>
+    <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
+      <View className="gap-4 pb-3 pt-4">
+        <Text
+          accessibilityRole="header"
+          className="font-bold text-[28px] text-ink"
+          style={{ paddingHorizontal: gutter }}
+        >
+          Movimientos
+        </Text>
 
-      {/* Selector de Períodos */}
-      {periodos && periodos.length > 0 && (
-        <View className="bg-white dark:bg-black py-3 border-b border-gray-100 dark:border-zinc-900">
+        {periodos.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20 }}
+            contentContainerStyle={{ paddingHorizontal: gutter }}
+            className="grow-0"
           >
-            {periodos.map((p) => {
-              const isSelected = periodo?.id === p.id;
-              return (
-                <Pressable
-                  key={p.id}
-                  onPress={() => fetchDatos(p.id)}
-                  className={`px-4 py-2 rounded-xl mr-2.5 border ${
-                    isSelected
-                      ? 'bg-[#2D6A4F] border-[#2D6A4F]'
-                      : 'bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
-                  }`}
-                >
-                  <Text
-                    className={`font-bold text-xs ${
-                      isSelected ? 'text-white' : 'text-gray-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    {getPeriodLabel(p)}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {periodos.map((p) => (
+              <CategoriaChip
+                key={p.id}
+                label={formatPeriodo(p)}
+                activo={periodo?.id === p.id}
+                onPress={() => fetchDatos(p.id)}
+              />
+            ))}
           </ScrollView>
-        </View>
-      )}
+        ) : null}
 
-      {/* Buscador e Inputs de Fecha */}
-      <View className="px-5 py-3 bg-white dark:bg-black border-b border-gray-100 dark:border-zinc-900 space-y-2">
-        {/* Input de Búsqueda */}
-        <View className="flex-row items-center bg-gray-100 dark:bg-zinc-900 px-3 py-2.5 rounded-2xl border border-gray-200/50 dark:border-zinc-800/80">
-          <Ionicons name="search-outline" size={18} color="#71717a" />
-          <TextInput
-            placeholder="Buscar por descripción..."
-            placeholderTextColor="#71717a"
+        <View className="gap-3" style={{ paddingHorizontal: gutter }}>
+          <SegmentedControl options={TIPOS} value={activeTab} onChange={selectTipo} />
+          <TextField
+            label="Buscar por descripción"
+            placeholder="Ej. Supermercado"
             value={searchQuery}
             onChangeText={setSearchQuery}
-            className="flex-1 ml-2 text-gray-900 dark:text-white text-sm"
           />
-          {searchQuery !== '' && (
-            <Pressable onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color="#71717a" />
-            </Pressable>
-          )}
-        </View>
-
-        {/* Inputs de Rango de Fechas */}
-        <View className="flex-row justify-between items-center mt-2">
-          <View className="w-[47%] flex-row items-center bg-gray-100 dark:bg-zinc-900 px-2.5 py-2 rounded-xl border border-gray-200/50 dark:border-zinc-800/80">
-            <Ionicons
-              name="calendar-outline"
-              size={14}
-              color="#71717a"
-              style={{ marginRight: 4 }}
-            />
-            <TextInput
-              placeholder="Desde: AAAA-MM-DD"
-              placeholderTextColor="#71717a"
-              value={fechaDesde}
-              onChangeText={setFechaDesde}
-              className="flex-1 text-gray-900 dark:text-white text-xs p-0"
-            />
-            {fechaDesde !== '' && (
-              <Pressable onPress={() => setFechaDesde('')}>
-                <Ionicons name="close-circle" size={14} color="#71717a" />
-              </Pressable>
-            )}
-          </View>
-
-          <Text className="text-gray-400 dark:text-zinc-600 text-xs">a</Text>
-
-          <View className="w-[47%] flex-row items-center bg-gray-100 dark:bg-zinc-900 px-2.5 py-2 rounded-xl border border-gray-200/50 dark:border-zinc-800/80">
-            <Ionicons
-              name="calendar-outline"
-              size={14}
-              color="#71717a"
-              style={{ marginRight: 4 }}
-            />
-            <TextInput
-              placeholder="Hasta: AAAA-MM-DD"
-              placeholderTextColor="#71717a"
-              value={fechaHasta}
-              onChangeText={setFechaHasta}
-              className="flex-1 text-gray-900 dark:text-white text-xs p-0"
-            />
-            {fechaHasta !== '' && (
-              <Pressable onPress={() => setFechaHasta('')}>
-                <Ionicons name="close-circle" size={14} color="#71717a" />
-              </Pressable>
-            )}
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <TextField
+                label="Desde"
+                placeholder="AAAA-MM-DD"
+                value={fechaDesde}
+                onChangeText={setFechaDesde}
+              />
+            </View>
+            <View className="flex-1">
+              <TextField
+                label="Hasta"
+                placeholder="AAAA-MM-DD"
+                value={fechaHasta}
+                onChangeText={setFechaHasta}
+              />
+            </View>
           </View>
         </View>
-      </View>
 
-      {/* Tab Selector Segmentado */}
-      <View className="px-5 pt-4 pb-2 bg-white dark:bg-black">
-        <View className="flex-row bg-zinc-100 dark:bg-zinc-900 p-1.5 rounded-2xl">
-          {(
-            [
-              { key: 'gasto', label: 'Gastos' },
-              { key: 'ingreso', label: 'Ingresos' },
-              { key: 'ahorro', label: 'Ahorros' },
-            ] as const
-          ).map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                onPress={() => {
-                  setActiveTab(tab.key);
-                  setCategoriaSeleccionada(null); // Resetear filtro de categoría
-                }}
-                className={`flex-1 py-3 rounded-xl items-center justify-center ${
-                  isActive ? 'bg-[#2D6A4F]' : 'bg-transparent'
-                }`}
-              >
-                <Text
-                  className={`font-semibold text-sm ${
-                    isActive ? 'text-white' : 'text-gray-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Chips de Categorías (solo para Gastos) */}
-      {activeTab === 'gasto' && (
-        <View className="bg-white dark:bg-black py-3">
+        {activeTab === 'gasto' ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20 }}
+            contentContainerStyle={{ paddingHorizontal: gutter }}
+            className="grow-0"
           >
             <CategoriaChip
               label="Todos"
@@ -310,13 +195,13 @@ export default function TransaccionesScreen() {
               );
             })}
           </ScrollView>
-        </View>
-      )}
+        ) : null}
+      </View>
 
       {/* Lista de Transacciones */}
       {isLoading && filteredData.length === 0 ? (
         <View className="flex-1 justify-center items-center">
-          <ActivityIndicator size="large" color="#2D6A4F" />
+          <ActivityIndicator size="large" color={colors.brand} />
         </View>
       ) : (
         <FlatList
@@ -326,7 +211,7 @@ export default function TransaccionesScreen() {
             <Pressable
               onPress={() => {
                 if (item.id.startsWith('i-') && !item.id.startsWith('i-db-')) {
-                  Alert.alert(
+                  notifyMessage(
                     'Información',
                     'El dinero inicial se edita configurando el período desde la pantalla de inicio.',
                   );
@@ -340,13 +225,13 @@ export default function TransaccionesScreen() {
               <TransaccionItem transaccion={item} />
             </Pressable>
           )}
-          contentContainerStyle={{ padding: 20 }}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24 }}
           ListEmptyComponent={
-            <View className="items-center mt-10">
-              <Text className="text-gray-400 dark:text-zinc-500 text-base">
-                No hay registros en esta categoría.
-              </Text>
-            </View>
+            <StatusMessage
+              icon="receipt-outline"
+              title="No hay movimientos"
+              description="No encontramos registros con estos filtros."
+            />
           }
         />
       )}

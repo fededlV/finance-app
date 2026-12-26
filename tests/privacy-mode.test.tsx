@@ -11,7 +11,7 @@ import { api } from '../src/services/api';
 import { useFinanceStore } from '../src/store/useFinanceStore';
 import { useSecurityStore } from '../src/store/useSecurityStore';
 import type { Transaccion } from '../src/types';
-import type { Ahorro, Periodo, Resumen } from '../src/types/finance';
+import type { Ahorro, Periodo, Resumen, ResumenComparativa } from '../src/types/finance';
 
 const mockCartesianChart = jest.fn((_props: Record<string, unknown>) => null);
 const mockPolarChart = jest.fn((_props: Record<string, unknown>) => null);
@@ -51,6 +51,7 @@ jest.mock('expo-local-authentication', () => ({
 
 jest.mock('../src/services/api', () => ({
   api: { getAhorros: jest.fn(), getResumen: jest.fn() },
+  setUnauthorizedHandler: jest.fn(),
   NetworkError: class NetworkError extends Error {},
 }));
 
@@ -178,7 +179,8 @@ describe('Inicio toggle (P1.3 S9)', () => {
     expect(toggle().props.accessibilityLabel).toBe('Mostrar montos');
     expectMasked(5);
     // FlatList keeps React elements in its props, so its tree cannot be serialized
-    expect(screen.queryAllByText(/\d,\d{2}/)).toHaveLength(0);
+    // Rates such as "34,78%" are not amounts and stay visible
+    expect(screen.queryAllByText(/\d,\d{2}(?!%)/)).toHaveLength(0);
     await waitFor(() => expect(SecureStore.setItemAsync).toHaveBeenCalledWith(PRIVACY_KEY, '1'));
 
     await fireEvent.press(toggle());
@@ -226,6 +228,10 @@ describe('ResumenScreen (P1.3 S9)', () => {
     useFinanceStore.setState({
       periodos: [periodo],
       resumen,
+      comparativa: {
+        periodo_actual: { ...resumen, total_gastado: 123456, total_ahorrado_ars: 222222 },
+        periodo_anterior: { ...resumen, total_ahorrado_ars: 333333 },
+      } as unknown as ResumenComparativa,
       transacciones: [mockGasto, { ...mockGasto, id: 'a-1', tipo: 'ahorro', monto: 222222 }],
       fetchDatos: jest.fn(async () => undefined),
     });

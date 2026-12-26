@@ -15,4 +15,7 @@
 
 ## Domain Terms
 
-- `<Term>`: `<Concise, unambiguous definition>`
+- **Wallet (Billetera):** A remunerated account with a balance, a TNA, and an optional cap. Sample data only until `finance-api` supports it.
+- **TNA:** Nominal yearly rate without compounding, stored as integer basis points (`3800` = 38%).
+- **Cap (Tope remunerado):** Highest balance that earns yield. The remunerated base is `min(balance, cap)`.
+- **Design token:** Semantic colour name (`canvas`, `ink`, `brand`) with one Light and one Dark value in `src/theme/palette.json`.

@@ -98,7 +98,7 @@ export const useSecurityStore = create<SecurityState>((set, get) => {
   };
 
   const runUnlock = async (): Promise<boolean> => {
-    const success = await promptForSession('Desbloqueá Finance', sessionGeneration);
+    const success = await promptForSession('Desbloqueá Pajarito', sessionGeneration);
     if (success) {
       set({ isLocked: false });
     }

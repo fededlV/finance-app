@@ -1,47 +1,28 @@
 /**
  * Propósito: Pantalla dedicada para la edición y actualización de transacciones existentes.
- * Estética: One UI / AMOLED Dark Mode.
  * Ubicación: app/editar-transaccion.tsx
  */
 
 import React, { useState, useMemo } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { MovimientoForm, type MovimientoValues } from '../src/components/features/MovimientoForm';
 import {
   DEFAULT_CATEGORIAS,
   getCategoriaIdByKey,
-  isOtrosCategory,
   normalizeCategoryKey,
   resolveGastoNota,
   useFinanceStore,
 } from '../src/store/useFinanceStore';
 import { TipoTransaccion } from '../src/types';
-import {
-  maskArgentineInput,
-  parseArgentineToCents,
-  formatArgentineNumber,
-} from '../src/utils/currency';
-
-const resolveIoniconName = (name: string): keyof typeof Ionicons.glyphMap => {
-  return name in Ionicons.glyphMap
-    ? (name as keyof typeof Ionicons.glyphMap)
-    : 'ellipsis-horizontal';
-};
+import { parseArgentineToCents, formatArgentineNumber } from '../src/utils/currency';
+import { useThemeColors } from '../src/theme/useThemeColors';
+import { confirmAction, notifyMessage } from '../src/utils/platform';
 
 export default function EditarTransaccionScreen() {
   const router = useRouter();
+  const colors = useThemeColors();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const transacciones = useFinanceStore((state) => state.transacciones);
@@ -87,9 +68,11 @@ export default function EditarTransaccionScreen() {
 
   if (!transaccion) {
     return (
-      <SafeAreaView className="flex-1 bg-black justify-center items-center">
-        <ActivityIndicator size="large" color="#2D6A4F" />
-        <Text className="text-zinc-400 mt-4 text-base font-semibold">Cargando transacción...</Text>
+      <SafeAreaView className="flex-1 items-center justify-center bg-canvas">
+        <ActivityIndicator size="large" color={colors.brand} />
+        <Text className="mt-4 font-medium text-[15px] text-ink-secondary">
+          Cargando transacción...
+        </Text>
       </SafeAreaView>
     );
   }
@@ -109,7 +92,7 @@ export default function EditarTransaccionScreen() {
   const handleGuardar = async () => {
     const rawCents = parseArgentineToCents(monto.trim());
     if (!monto.trim() || isNaN(rawCents) || rawCents <= 0) {
-      Alert.alert('Monto inválido', 'Por favor ingresa un monto válido (mayor a cero).');
+      notifyMessage('Monto inválido', 'Por favor ingresa un monto válido (mayor a cero).');
       return;
     }
 
@@ -124,7 +107,7 @@ export default function EditarTransaccionScreen() {
         transaccion.nota,
       );
       if (!notaResult.ok) {
-        Alert.alert('Categoría requerida', notaResult.error);
+        notifyMessage('Categoría requerida', notaResult.error);
         return;
       }
       gastoNota = notaResult.nota;
@@ -170,7 +153,7 @@ export default function EditarTransaccionScreen() {
       router.back();
     } catch (err) {
       setIsSubmitting(false);
-      Alert.alert(
+      notifyMessage(
         'Error',
         err instanceof Error ? err.message : 'Error al actualizar la transacción.',
       );
@@ -178,228 +161,60 @@ export default function EditarTransaccionScreen() {
   };
 
   const handleEliminar = () => {
-    Alert.alert('Eliminar registro', '¿Estás seguro de que querés eliminar este registro?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          setIsSubmitting(true);
-          try {
-            await deleteTransaccion(transaccion.id);
-            setIsSubmitting(false);
-            router.back();
-          } catch (err) {
-            setIsSubmitting(false);
-            Alert.alert(
-              'Error',
-              err instanceof Error ? err.message : 'No se pudo eliminar la transacción.',
-            );
-          }
-        },
+    confirmAction(
+      'Eliminar registro',
+      '¿Estás seguro de que querés eliminar este registro?',
+      'Eliminar',
+      async () => {
+        setIsSubmitting(true);
+        try {
+          await deleteTransaccion(transaccion.id);
+          setIsSubmitting(false);
+          router.back();
+        } catch (err) {
+          setIsSubmitting(false);
+          notifyMessage(
+            'Error',
+            err instanceof Error ? err.message : 'No se pudo eliminar la transacción.',
+          );
+        }
       },
-    ]);
+    );
+  };
+
+  const values = {
+    monto,
+    descripcion,
+    tipo,
+    categoria,
+    categoriaPersonalizada,
+    moneda,
+    origen,
+  };
+
+  const handleChange = (changes: Partial<MovimientoValues>) => {
+    if (changes.monto !== undefined) setMonto(changes.monto);
+    if (changes.descripcion !== undefined) setDescripcion(changes.descripcion);
+    if (changes.categoria !== undefined) setCategoria(changes.categoria);
+    if (changes.categoriaPersonalizada !== undefined) {
+      setCategoriaPersonalizada(changes.categoriaPersonalizada);
+    }
+    if (changes.moneda !== undefined) setMoneda(changes.moneda);
+    if (changes.origen !== undefined) setOrigen(changes.origen);
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-black">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1"
-      >
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <View className="px-6 pt-4 pb-8 flex-row justify-between items-center">
-            <View>
-              <Text className="text-white text-4xl font-bold tracking-tight">Editar Registro</Text>
-              <Text className="text-zinc-500 text-lg mt-1">
-                Modifica los detalles de tu operación
-              </Text>
-            </View>
-            <Pressable
-              onPress={handleEliminar}
-              className="w-12 h-12 bg-red-950/20 border border-red-900/30 rounded-2xl items-center justify-center active:opacity-75"
-            >
-              <Ionicons name="trash-outline" size={22} color="#EF4444" />
-            </Pressable>
-          </View>
-
-          {/* Selector de Tipo */}
-          <View className="px-6 mb-10">
-            <View className="flex-row bg-zinc-900 p-1.5 rounded-2xl">
-              {(['gasto', 'ingreso', 'ahorro'] as TipoTransaccion[]).map((t) => {
-                const isActive = tipo === t;
-                return (
-                  <Pressable
-                    key={t}
-                    onPress={() => handleSelectTipo(t)}
-                    className={`flex-1 py-3 rounded-xl items-center justify-center ${
-                      isActive ? 'bg-[#2D6A4F]' : 'bg-transparent'
-                    }`}
-                  >
-                    <Text
-                      className={`font-semibold capitalize ${
-                        isActive ? 'text-white' : 'text-zinc-400'
-                      }`}
-                    >
-                      {t}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Input de Monto */}
-          <View className="px-6 items-center justify-center mb-12">
-            <Text className="text-zinc-500 text-sm mb-2 uppercase font-bold tracking-widest">
-              Monto
-            </Text>
-            <View className="flex-row items-center">
-              <Text className="text-white text-5xl font-light mr-2">$</Text>
-              <TextInput
-                className="text-white text-6xl font-bold min-w-[150px] text-center"
-                placeholder="0"
-                placeholderTextColor="#27272a"
-                keyboardType="numeric"
-                value={monto}
-                onChangeText={(text) => setMonto(maskArgentineInput(text))}
-              />
-            </View>
-          </View>
-
-          {/* Campos Adicionales */}
-          <View className="px-6 space-y-6">
-            <View>
-              <Text className="text-zinc-500 text-sm mb-2 ml-1">Descripción</Text>
-              <TextInput
-                className="bg-zinc-900 text-white p-4 rounded-2xl text-lg border border-zinc-800 focus:border-[#2D6A4F]"
-                placeholder="Ej. Almuerzo, Sueldo, Ahorro mes..."
-                placeholderTextColor="#52525b"
-                value={descripcion}
-                onChangeText={setDescripcion}
-              />
-            </View>
-
-            {tipo === 'gasto' && (
-              <View className="mt-4">
-                <Text className="text-zinc-500 text-sm mb-3 ml-1">Categoría</Text>
-                <View className="flex-row flex-wrap justify-between">
-                  {categoriasList.map((cat) => {
-                    const catKey = normalizeCategoryKey(cat.nombre);
-                    const isSelected = normalizeCategoryKey(categoria) === catKey;
-                    return (
-                      <Pressable
-                        key={cat.id}
-                        onPress={() => setCategoria(catKey)}
-                        className={`w-[48%] flex-row items-center p-3.5 rounded-2xl mb-3 border ${
-                          isSelected
-                            ? 'bg-[#2D6A4F]/20 border-[#2D6A4F]'
-                            : 'bg-zinc-900 border-zinc-800'
-                        }`}
-                      >
-                        <Ionicons
-                          name={resolveIoniconName(cat.icono)}
-                          size={20}
-                          color={isSelected ? '#2D6A4F' : '#a1a1aa'}
-                        />
-                        <Text
-                          className={`ml-2 font-semibold text-sm ${
-                            isSelected ? 'text-white' : 'text-zinc-400'
-                          }`}
-                        >
-                          {cat.nombre}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                {isOtrosCategory(categoria) && (
-                  <View className="mt-2">
-                    <Text className="text-zinc-500 text-sm mb-2 ml-1">Especificar categoría *</Text>
-                    <TextInput
-                      className="bg-zinc-900 text-white p-4 rounded-2xl text-lg border border-zinc-800 focus:border-[#2D6A4F]"
-                      placeholder="Ej. Mascotas, Regalos, Viajes..."
-                      placeholderTextColor="#52525b"
-                      value={categoriaPersonalizada}
-                      onChangeText={setCategoriaPersonalizada}
-                    />
-                  </View>
-                )}
-              </View>
-            )}
-
-            {tipo === 'ahorro' && (
-              <View className="mt-4 space-y-4">
-                <View>
-                  <Text className="text-zinc-500 text-sm mb-2 ml-1">Moneda</Text>
-                  <View className="flex-row bg-zinc-900 p-1.5 rounded-2xl border border-zinc-800">
-                    {(['ARS', 'USD'] as const).map((m) => {
-                      const isActive = moneda === m;
-                      return (
-                        <Pressable
-                          key={m}
-                          onPress={() => setMoneda(m)}
-                          className={`flex-1 py-3 rounded-xl items-center justify-center ${
-                            isActive ? 'bg-[#185FA5]' : 'bg-transparent'
-                          }`}
-                        >
-                          <Text
-                            className={`font-semibold ${isActive ? 'text-white' : 'text-zinc-400'}`}
-                          >
-                            {m}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-                <View className="mt-4">
-                  <Text className="text-zinc-500 text-sm mb-2 ml-1">
-                    Origen (Sueldo, Regalo, Aguinaldo, etc.)
-                  </Text>
-                  <TextInput
-                    className="bg-zinc-900 text-white p-4 rounded-2xl text-lg border border-zinc-800 focus:border-[#2D6A4F]"
-                    placeholder="Ej. Sueldo, Regalo, Ahorro..."
-                    placeholderTextColor="#52525b"
-                    value={origen}
-                    onChangeText={setOrigen}
-                  />
-                </View>
-              </View>
-            )}
-          </View>
-
-          <View className="flex-1" />
-
-          {/* Acciones */}
-          <View className="px-6 py-8 space-y-4">
-            <Pressable
-              onPress={handleGuardar}
-              disabled={isSubmitting}
-              className={`w-full py-4 rounded-2xl items-center justify-center shadow-lg ${
-                isSubmitting ? 'bg-zinc-800' : 'bg-[#2D6A4F]'
-              }`}
-            >
-              <Text className="text-white text-lg font-bold">
-                {isSubmitting ? 'Guardando...' : 'Guardar Cambios'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.back()}
-              className="w-full py-4 rounded-2xl items-center justify-center border border-zinc-800 active:bg-zinc-900"
-            >
-              <Text className="text-zinc-400 text-lg font-semibold">Cancelar</Text>
-            </Pressable>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <MovimientoForm
+      title="Editar movimiento"
+      submitLabel="Guardar cambios"
+      values={values}
+      categorias={categoriasList}
+      isSubmitting={isSubmitting}
+      onDelete={handleEliminar}
+      onChange={handleChange}
+      onSelectTipo={handleSelectTipo}
+      onSubmit={handleGuardar}
+      onCancel={() => router.back()}
+    />
   );
 }

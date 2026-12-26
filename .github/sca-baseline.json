@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-22",
-  "note": "Residual high advisories blocked by breaking major/ESM APIs in Expo SDK 54 (decode-uri-component@0.5.1 ESM-only breaks query-string@7.1.3; domutils@4.1.x ESM-only breaks css-select@5.2.2 in react-native-svg@15.12.1; image-size@2.x breaks metro@0.83.3; tar@8.x breaks @expo/cli@54 stream.pipeline). 25 high GHSAs (0 critical, 4 packages).",
+  "note": "Residual high advisories blocked by breaking major/ESM APIs in Expo SDK 54 (decode-uri-component@0.5.1 ESM-only breaks query-string@7.1.3; domutils@4.1.x ESM-only breaks css-select@5.2.2 in react-native-svg@15.12.1; image-size@2.x breaks metro@0.83.3; tar@8.x breaks @expo/cli@54 stream.pipeline). 26 high GHSAs (0 critical, 4 packages).",
   "advisories": [
     {
       "id": "GHSA-qr28-fpjm-wq7f",
@@ -11,6 +11,12 @@
     },
     {
       "id": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "severity": "high",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "GHSA-67qx-9g9r-35qr",
       "package": "domutils",
       "severity": "high",
       "expires": "2027-03-31"

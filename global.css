@@ -2,8 +2,69 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Same values as src/theme/palette.json, checked by tests/theme-tokens.test.ts */
 @layer base {
+  :root {
+    color-scheme: light;
+    --color-canvas: 251 248 248;
+    --color-surface: 255 255 255;
+    --color-raised: 245 241 241;
+    --color-line: 235 229 229;
+    --color-ink: 20 17 18;
+    --color-ink-secondary: 110 101 102;
+    --color-ink-tertiary: 117 107 108;
+    --color-icon: 79 71 72;
+    --color-brand: 215 38 61;
+    --color-brand-fill: 215 38 61;
+    --color-brand-text: 211 37 60;
+    --color-brand-subtle: 255 241 242;
+    --color-on-brand: 255 255 255;
+    --color-income: 14 159 110;
+    --color-income-text: 11 124 86;
+    --color-income-subtle: 215 247 232;
+    --color-expense: 225 87 42;
+    --color-expense-text: 185 65 26;
+    --color-expense-subtle: 255 230 220;
+    --color-savings: 196 143 0;
+    --color-savings-text: 140 102 0;
+    --color-savings-subtle: 255 243 201;
+    --color-usd: 47 111 219;
+    --color-usd-text: 36 100 207;
+    --color-usd-subtle: 220 235 255;
+    --color-scrim: 0 0 0;
+  }
+
+  .dark:root {
+    color-scheme: dark;
+    --color-canvas: 11 9 9;
+    --color-surface: 20 17 18;
+    --color-raised: 26 23 24;
+    --color-line: 34 31 32;
+    --color-ink: 245 241 241;
+    --color-ink-secondary: 151 142 143;
+    --color-ink-tertiary: 138 127 128;
+    --color-icon: 189 179 180;
+    --color-brand: 255 92 112;
+    --color-brand-fill: 215 38 61;
+    --color-brand-text: 255 92 112;
+    --color-brand-subtle: 58 13 21;
+    --color-on-brand: 255 255 255;
+    --color-income: 61 217 160;
+    --color-income-text: 61 217 160;
+    --color-income-subtle: 11 46 34;
+    --color-expense: 255 138 92;
+    --color-expense-text: 255 138 92;
+    --color-expense-subtle: 58 26 14;
+    --color-savings: 255 203 61;
+    --color-savings-text: 255 203 61;
+    --color-savings-subtle: 51 38 8;
+    --color-usd: 106 174 255;
+    --color-usd-text: 106 174 255;
+    --color-usd-subtle: 13 34 64;
+    --color-scrim: 0 0 0;
+  }
+
   body {
-    @apply bg-black text-white;
+    @apply bg-canvas text-ink;
   }
 }

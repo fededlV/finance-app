@@ -4,9 +4,12 @@
 
 import {
   getBiometricLockEnabled,
+  THEME_KEY,
   getPrivacyMode,
+  getThemePreference,
   setBiometricLockEnabled,
   setPrivacyMode,
+  setThemePreference,
 } from '../src/services/preferencesStore.web';
 
 const LOCK_KEY = 'misfinanzas_biometric_lock';
@@ -57,5 +60,27 @@ describe('preferencesStore.web (S2)', () => {
     } finally {
       spies.forEach((spy) => spy.mockRestore());
     }
+  });
+});
+
+describe('preferencesStore.web: theme (S1.3)', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it.each(['light', 'dark', 'system'] as const)('round-trips %s', async (theme) => {
+    await setThemePreference(theme);
+    expect(window.localStorage.getItem(THEME_KEY)).toBe(theme);
+    await expect(getThemePreference()).resolves.toBe(theme);
+  });
+
+  it('falls back to system for missing, invalid, or unreadable values', async () => {
+    await expect(getThemePreference()).resolves.toBe('system');
+    window.localStorage.setItem(THEME_KEY, 'sepia');
+    await expect(getThemePreference()).resolves.toBe('system');
+
+    const read = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    await expect(getThemePreference()).resolves.toBe('system');
+    read.mockRestore();
   });
 });

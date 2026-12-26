@@ -1,25 +1,25 @@
 {
   "expo": {
-    "name": "Finance",
+    "name": "Pajarito",
     "slug": "finance-app",
     "scheme": "appfinanzas",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0b121f"
+      "backgroundColor": "#d7263d"
     },
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#0b121f"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#d7263d"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -35,9 +35,10 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Permití que Finance use Face ID para desbloquear la app."
+          "faceIDPermission": "Permití que Pajarito use Face ID para desbloquear la app."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "router": {},

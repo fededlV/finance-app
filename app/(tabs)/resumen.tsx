@@ -4,21 +4,52 @@
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Pressable } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { PolarChart, Pie, CartesianChart, Bar } from 'victory-native';
 import {
   getCategoriaDisplay,
   getCategoriaKeyById,
   useFinanceStore,
 } from '../../src/store/useFinanceStore';
-import { getDatosMesAnterior } from '../../src/mocks/data';
+import {
+  ExpenseHistoryChart,
+  ExpensePieChart,
+} from '../../src/components/features/charts/AnalysisCharts';
 import ComparacionMensualCard from '../../src/components/features/ComparacionMensualCard';
 import { api } from '../../src/services/api';
+import { useIsDesktop } from '../../src/components/layout/useIsDesktop';
+import { Button } from '../../src/components/ui/Button';
 import { MoneyText } from '../../src/components/ui/MoneyText';
+import { useThemeColors } from '../../src/theme/useThemeColors';
+import { MESES, formatPeriodo } from '../../src/utils/date';
 import { exportXlsxBase64, notifyMessage } from '../../src/utils/platform';
 import { Ahorro } from '../../src/types/finance';
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View className="rounded-[20px] border border-line bg-surface p-5">
+      <Text accessibilityRole="header" className="mb-4 font-semibold text-[17px] text-ink">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+function EmptyText({ children }: { children: string }) {
+  return (
+    <Text className="py-4 text-center font-normal text-[15px] text-ink-secondary">{children}</Text>
+  );
+}
+
+function PercentCard({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return (
+    <View className="flex-1 rounded-[20px] border border-line bg-surface p-4">
+      <Text className="font-normal text-[13px] text-ink-secondary">{label}</Text>
+      <Text className={`font-bold text-xl ${tone}`}>{value.toFixed(1)}%</Text>
+    </View>
+  );
+}
 
 export default function ResumenScreen() {
   const transacciones = useFinanceStore((state) => state.transacciones);
@@ -28,7 +59,8 @@ export default function ResumenScreen() {
   const categorias = useFinanceStore((state) => state.categorias);
   const resumen = useFinanceStore((state) => state.resumen);
   const periodo = useFinanceStore((state) => state.periodo);
-  const mesAnterior = getDatosMesAnterior() ?? { gastos: 0, ahorros: 0 };
+  const colors = useThemeColors();
+  const isDesktop = useIsDesktop();
 
   const [ahorros, setAhorros] = useState<Ahorro[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,13 +120,13 @@ export default function ResumenScreen() {
   const dataPie = useMemo(() => {
     const list = resumen?.gastos_por_categoria ?? [];
     const colorScale = [
-      '#2D6A4F',
-      '#40916C',
-      '#52B788',
-      '#74C69D',
-      '#95D5B2',
-      '#B7E4C7',
-      '#D8F3DC',
+      colors['brand-fill'],
+      colors.savings,
+      colors.usd,
+      colors.income,
+      colors.expense,
+      colors.icon,
+      colors['ink-tertiary'],
     ];
 
     return list.map((g, index) => ({
@@ -103,7 +135,7 @@ export default function ResumenScreen() {
       porcentaje: g.porcentaje,
       color: colorScale[index % colorScale.length],
     }));
-  }, [resumen]);
+  }, [resumen, colors]);
 
   const percentageAhorro =
     (balance?.ingresos ?? 0) > 0 ? ((balance?.ahorros ?? 0) / (balance?.ingresos ?? 1)) * 100 : 0;
@@ -128,22 +160,8 @@ export default function ResumenScreen() {
         const data = await Promise.all(
           last3.map(async (p) => {
             const res = await api.getResumen(p.id);
-            const mesesAbreviados = [
-              'Ene',
-              'Feb',
-              'Mar',
-              'Abr',
-              'May',
-              'Jun',
-              'Jul',
-              'Ago',
-              'Sep',
-              'Oct',
-              'Nov',
-              'Dic',
-            ];
             return {
-              mes: mesesAbreviados[p.mes - 1] || 'Mes',
+              mes: MESES[p.mes - 1]?.slice(0, 3) ?? 'Mes',
               monto: res.total_gastado,
             };
           }),
@@ -186,85 +204,57 @@ export default function ResumenScreen() {
   }, [periodosOrdenados, ahorros]);
 
   return (
-    <SafeAreaView className="flex-1 bg-white dark:bg-black" edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <View className="flex-row justify-between items-center mb-5">
-          <Text className="text-2xl font-bold text-gray-900 dark:text-white">
-            Análisis de Rendimiento
+    <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: isDesktop ? 36 : 16, paddingVertical: 16 }}
+        contentContainerClassName="gap-4"
+      >
+        <View className="flex-row items-center justify-between gap-3">
+          <Text accessibilityRole="header" className="font-bold text-[28px] text-ink">
+            Análisis
           </Text>
-          {periodo && periodo.id > 0 && (
-            <Pressable
+          {periodo && periodo.id > 0 ? (
+            <Button
+              label="Exportar Excel"
+              variant="secondary"
               onPress={handleExportExcel}
-              disabled={exporting}
-              className={`flex-row items-center px-4 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 dark:bg-emerald-700 dark:active:bg-emerald-800 ${exporting ? 'opacity-50' : ''}`}
-            >
-              {exporting ? (
-                <ActivityIndicator size="small" color="white" style={{ marginRight: 6 }} />
-              ) : (
-                <Ionicons
-                  name="document-text-outline"
-                  size={18}
-                  color="white"
-                  style={{ marginRight: 6 }}
-                />
-              )}
-              <Text className="text-sm font-semibold text-white">
-                {exporting ? 'Exportando...' : 'Excel'}
-              </Text>
-            </Pressable>
-          )}
+              loading={exporting}
+            />
+          ) : null}
         </View>
 
-        <View className="mb-2">
+        <View className={isDesktop ? 'flex-row gap-4' : 'gap-4'}>
           <ComparacionMensualCard
-            titulo="Análisis de Gastos"
-            actual={
-              comparativa?.periodo_actual?.total_gastado !== undefined
-                ? comparativa.periodo_actual.total_gastado
-                : balance.egresos
-            }
-            anterior={
-              comparativa?.periodo_anterior?.total_gastado !== undefined
-                ? comparativa.periodo_anterior.total_gastado
-                : mesAnterior.gastos
-            }
+            titulo="Gastos del mes"
+            actual={comparativa?.periodo_actual?.total_gastado ?? balance.egresos}
+            anterior={comparativa?.periodo_anterior?.total_gastado}
             tipo="gasto"
           />
           <ComparacionMensualCard
-            titulo="Análisis de Ahorro"
-            actual={
-              comparativa?.periodo_actual?.total_ahorrado_ars !== undefined
-                ? comparativa.periodo_actual.total_ahorrado_ars
-                : balance.ahorros
-            }
-            anterior={
-              comparativa?.periodo_anterior?.total_ahorrado_ars !== undefined
-                ? comparativa.periodo_anterior.total_ahorrado_ars
-                : mesAnterior.ahorros
-            }
+            titulo="Ahorro del mes"
+            actual={comparativa?.periodo_actual?.total_ahorrado_ars ?? balance.ahorros}
+            anterior={comparativa?.periodo_anterior?.total_ahorrado_ars}
             tipo="ahorro"
           />
         </View>
 
-        <View className="bg-gray-50 dark:bg-zinc-900 p-5 rounded-[24px] mb-5 border border-gray-100 dark:border-zinc-800 shadow-sm">
-          <Text className="text-base font-semibold text-gray-900 dark:text-white mb-4">
-            Gastos por Categoría
-          </Text>
+        <View className="flex-row gap-4">
+          <PercentCard label="% Ahorro" value={percentageAhorro} tone="text-savings-text" />
+          <PercentCard label="Eficiencia" value={eficiencia} tone="text-income-text" />
+        </View>
+
+        <Section title="Gastos por categoría">
           {dataPie.length > 0 ? (
             <>
-              <View style={{ height: 260, width: '100%' }}>
-                <PolarChart data={dataPie} labelKey="x" valueKey="y" colorKey="color">
-                  <Pie.Chart />
-                </PolarChart>
-              </View>
-              <View className="flex-row flex-wrap justify-center mt-4">
-                {dataPie.map((item, i) => (
-                  <View key={i} className="flex-row items-center mr-4 mb-2">
+              <ExpensePieChart data={dataPie} />
+              <View className="mt-4 flex-row flex-wrap justify-center gap-x-4 gap-y-2">
+                {dataPie.map((item) => (
+                  <View key={item.x} className="flex-row items-center gap-2">
                     <View
-                      className="w-3 h-3 rounded-full mr-2"
+                      className="h-3 w-3 rounded-full"
                       style={{ backgroundColor: item.color }}
                     />
-                    <Text className="text-xs text-gray-600 dark:text-zinc-400">
+                    <Text className="font-normal text-[13px] text-ink-secondary">
                       {item.x}: {item.porcentaje.toFixed(1)}%
                     </Text>
                   </View>
@@ -272,221 +262,102 @@ export default function ResumenScreen() {
               </View>
             </>
           ) : (
-            <View className="h-[260px] justify-center items-center">
-              <View className="w-12 h-12 bg-gray-100 dark:bg-zinc-800/50 rounded-full items-center justify-center mb-2">
-                <Ionicons name="pie-chart-outline" size={24} color="#a1a1aa" />
-              </View>
-              <Text className="text-sm text-gray-400 dark:text-zinc-500 text-center font-medium">
-                No hay gastos registrados en este período.
-              </Text>
-            </View>
+            <EmptyText>No hay gastos registrados en este período.</EmptyText>
           )}
-        </View>
-
-        <View className="flex-row justify-between mb-5">
-          <View className="flex-1 bg-gray-50 dark:bg-zinc-900 p-4 rounded-[24px] mr-2 items-center border border-gray-100 dark:border-zinc-800 shadow-sm">
-            <Text className="text-[10px] text-gray-500 dark:text-zinc-500 uppercase font-bold mb-1">
-              % Ahorro
-            </Text>
-            <Text className="text-xl font-bold text-[#185FA5]">{percentageAhorro.toFixed(1)}%</Text>
-          </View>
-          <View className="flex-1 bg-gray-50 dark:bg-zinc-900 p-4 rounded-[24px] ml-2 items-center border border-gray-100 dark:border-zinc-800 shadow-sm">
-            <Text className="text-[10px] text-gray-500 dark:text-zinc-500 uppercase font-bold mb-1">
-              Eficiencia
-            </Text>
-            <Text className="text-xl font-bold text-[#2D6A4F]">{eficiencia.toFixed(1)}%</Text>
-          </View>
-        </View>
+        </Section>
 
         {/* Evolución Histórica de Ahorros (US-15) */}
-        <View className="bg-gray-50 dark:bg-zinc-900 p-5 rounded-[24px] mb-5 border border-gray-100 dark:border-zinc-800 shadow-sm">
-          <View className="flex-row items-center mb-4">
-            <Ionicons
-              name="trending-up-outline"
-              size={20}
-              color="#185FA5"
-              style={{ marginRight: 8 }}
-            />
-            <Text className="text-base font-semibold text-gray-900 dark:text-white">
-              Evolución de Ahorros Acumulados
-            </Text>
-          </View>
-
+        <Section title="Evolución de ahorros acumulados">
           {loading ? (
-            <ActivityIndicator size="small" color="#185FA5" />
+            <ActivityIndicator size="small" color={colors.brand} />
           ) : evolucionAhorros.length > 0 ? (
-            <View className="space-y-3">
-              {evolucionAhorros.map((item) => {
-                const mesesNombres = [
-                  'Enero',
-                  'Febrero',
-                  'Marzo',
-                  'Abril',
-                  'Mayo',
-                  'Junio',
-                  'Julio',
-                  'Agosto',
-                  'Septiembre',
-                  'Octubre',
-                  'Noviembre',
-                  'Diciembre',
-                ];
-                const mesNombre = mesesNombres[item.mes - 1] || 'Mes';
-                return (
-                  <View
-                    key={item.periodoId}
-                    className="flex-row justify-between items-center bg-white dark:bg-zinc-950 p-4 rounded-2xl border border-gray-100 dark:border-zinc-900 mb-2"
-                  >
-                    <View>
-                      <Text className="text-sm font-bold text-gray-900 dark:text-white">
-                        {mesNombre} {item.anio}
-                      </Text>
-                      <Text className="text-[10px] text-gray-400 dark:text-zinc-500">
-                        Corte mensual acumulado
-                      </Text>
-                    </View>
-                    <View className="items-end">
-                      <MoneyText
-                        cents={item.montoArs}
-                        prefix="ARS: "
-                        className="text-xs font-semibold text-gray-700 dark:text-zinc-300"
-                      />
-                      <MoneyText
-                        cents={item.montoUsd}
-                        currency="USD"
-                        prefix="USD: "
-                        className="text-xs font-semibold text-[#185FA5] mt-0.5"
-                      />
-                    </View>
+            <View className="gap-2">
+              {evolucionAhorros.map((item) => (
+                <View
+                  key={item.periodoId}
+                  className="flex-row items-center justify-between rounded-2xl bg-raised p-4"
+                >
+                  <Text className="font-medium text-[15px] text-ink">{formatPeriodo(item)}</Text>
+                  <View className="items-end">
+                    <MoneyText
+                      cents={item.montoArs}
+                      prefix="ARS: "
+                      className="font-semibold text-[13px] text-ink"
+                    />
+                    <MoneyText
+                      cents={item.montoUsd}
+                      currency="USD"
+                      prefix="USD: "
+                      className="font-semibold text-[13px] text-usd-text"
+                    />
                   </View>
-                );
-              })}
+                </View>
+              ))}
             </View>
           ) : (
-            <Text className="text-sm text-gray-400 dark:text-zinc-500 text-center font-medium">
-              No hay ahorros históricos registrados.
-            </Text>
+            <EmptyText>No hay ahorros históricos registrados.</EmptyText>
           )}
-        </View>
+        </Section>
 
         {/* Estado de Presupuestos (US-18) */}
-        <View className="bg-gray-50 dark:bg-zinc-900 p-5 rounded-[24px] mb-5 border border-gray-100 dark:border-zinc-800 shadow-sm">
-          <View className="flex-row items-center mb-4">
-            <Ionicons name="wallet-outline" size={20} color="#791F1F" style={{ marginRight: 8 }} />
-            <Text className="text-base font-semibold text-gray-900 dark:text-white">
-              Control de Presupuestos
-            </Text>
-          </View>
-
+        <Section title="Presupuestos">
           {resumen?.presupuestos_estado && resumen.presupuestos_estado.length > 0 ? (
-            <View className="space-y-3">
-              {resumen.presupuestos_estado.map((item, idx) => {
+            <View className="gap-2">
+              {resumen.presupuestos_estado.map((item) => {
                 const catKey = getCategoriaKeyById(item.categoria_id, categorias);
-                const catObj = getCategoriaDisplay(catKey, categorias);
-                const nombre = catObj.nombre;
-                const icon = catObj.icono;
-
                 const isCritical = item.porcentaje_usado >= 80;
+                const porcentaje = Math.round(item.porcentaje_usado);
 
                 return (
-                  <View
-                    key={idx}
-                    className="bg-white dark:bg-zinc-950 p-4 rounded-2xl border border-gray-100 dark:border-zinc-900 mb-3"
-                  >
-                    <View className="flex-row justify-between items-center mb-2">
-                      <View className="flex-row items-center">
-                        <View className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 justify-center items-center mr-2">
-                          <Ionicons
-                            name={
-                              icon in Ionicons.glyphMap
-                                ? (icon as keyof typeof Ionicons.glyphMap)
-                                : 'ellipsis-horizontal'
-                            }
-                            size={16}
-                            color={isCritical ? '#EF4444' : '#2D6A4F'}
-                          />
-                        </View>
-                        <Text className="text-sm font-bold text-gray-900 dark:text-white">
-                          {nombre}
-                        </Text>
-                      </View>
-                      {isCritical ? (
-                        <View className="bg-red-100 dark:bg-red-950/50 px-2.5 py-1 rounded-full border border-red-200 dark:border-red-900">
-                          <Text className="text-[10px] font-extrabold text-red-600 dark:text-red-400 uppercase tracking-wider">
-                            CRÍTICO {Math.round(item.porcentaje_usado)}%
-                          </Text>
-                        </View>
-                      ) : (
-                        <Text className="text-xs font-semibold text-gray-500 dark:text-zinc-400">
-                          {Math.round(item.porcentaje_usado)}% usado
-                        </Text>
-                      )}
+                  <View key={item.categoria_id} className="gap-2 rounded-2xl bg-raised p-4">
+                    <View className="flex-row items-center justify-between">
+                      <Text className="font-medium text-[15px] text-ink">
+                        {getCategoriaDisplay(catKey, categorias).nombre}
+                      </Text>
+                      <Text
+                        className={`font-semibold text-xs ${
+                          isCritical ? 'text-expense-text' : 'text-ink-secondary'
+                        }`}
+                      >
+                        {isCritical ? `Crítico · ${porcentaje}%` : `${porcentaje}% usado`}
+                      </Text>
                     </View>
-
-                    {/* Barra de progreso */}
-                    <View className="w-full h-2 bg-gray-100 dark:bg-zinc-800 rounded-full overflow-hidden mb-2">
+                    <View className="h-2 w-full overflow-hidden rounded-full bg-line">
                       <View
-                        className={`h-full rounded-full ${isCritical ? 'bg-red-500' : 'bg-[#2D6A4F]'}`}
+                        className={`h-full rounded-full ${isCritical ? 'bg-expense' : 'bg-income'}`}
                         style={{ width: `${Math.min(item.porcentaje_usado, 100)}%` }}
                       />
                     </View>
-
-                    <View className="flex-row justify-between items-center">
-                      <Text className="text-[10px] text-gray-400 dark:text-zinc-500">
-                        Progreso del límite mensual
-                      </Text>
-                      {/* Siblings, not nested: native ignores accessibilityLabel on nested Text */}
-                      <View className="flex-row">
-                        <MoneyText
-                          cents={item.gastado}
-                          suffix=" / "
-                          className="text-xs text-gray-700 dark:text-zinc-300 font-medium"
-                        />
-                        <MoneyText
-                          cents={item.limite}
-                          className="text-xs font-bold text-gray-900 dark:text-white"
-                        />
-                      </View>
+                    {/* Siblings, not nested: native ignores accessibilityLabel on nested Text */}
+                    <View className="flex-row justify-end">
+                      <MoneyText
+                        cents={item.gastado}
+                        suffix=" / "
+                        className="font-medium text-[13px] text-ink-secondary"
+                      />
+                      <MoneyText
+                        cents={item.limite}
+                        className="font-semibold text-[13px] text-ink"
+                      />
                     </View>
                   </View>
                 );
               })}
             </View>
           ) : (
-            <Text className="text-sm text-gray-400 dark:text-zinc-500 text-center font-medium py-2">
-              No hay presupuestos configurados en este período.
-            </Text>
+            <EmptyText>No hay presupuestos configurados en este período.</EmptyText>
           )}
-        </View>
+        </Section>
 
-        <View className="bg-gray-50 dark:bg-zinc-900 p-5 rounded-[24px] mb-8 border border-gray-100 dark:border-zinc-800 shadow-sm">
-          <Text className="text-base font-semibold text-gray-900 dark:text-white mb-4">
-            Histórico de Gastos
-          </Text>
+        <Section title="Histórico de gastos">
           {historicoGastos.length > 0 ? (
-            <View style={{ height: 180, width: '100%' }}>
-              <CartesianChart
-                data={historicoGastos}
-                xKey="mes"
-                yKeys={['monto']}
-                domainPadding={{ left: 50, right: 50, top: 30 }}
-              >
-                {({ points, chartBounds }) => (
-                  <Bar
-                    points={points.monto}
-                    chartBounds={chartBounds}
-                    color="#791F1F"
-                    roundedCorners={{ topLeft: 8, topRight: 8 }}
-                  />
-                )}
-              </CartesianChart>
-            </View>
+            <ExpenseHistoryChart data={historicoGastos} color={colors['brand-fill']} />
+          ) : loading ? (
+            <ActivityIndicator size="small" color={colors.brand} />
           ) : (
-            <View className="h-[180px] justify-center items-center">
-              <ActivityIndicator size="small" color="#791F1F" />
-            </View>
+            <EmptyText>No hay gastos históricos para mostrar.</EmptyText>
           )}
-        </View>
+        </Section>
       </ScrollView>
     </SafeAreaView>
   );
