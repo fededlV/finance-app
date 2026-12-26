@@ -2,7 +2,7 @@
 
 - **Spec:** `specs/pajarito-rebrand-wallets-ui/spec.md`
 - **Tasks:** `specs/pajarito-rebrand-wallets-ui/tasks.md`
-- **Current Phase:** `Verify`
+- **Current Phase:** `Complete`
 - **Author Agent:** `claude`
 - **Created:** `2026-12-22`
 
@@ -34,6 +34,7 @@
 | audit-r6 | claude | opus | f0796721-0410-4450-b526-911230801440 | - | 2026-12-22 |
 | audit-r7 | claude | opus | 906f1c00-02e6-499a-8ee1-7a2b30502b20 | - | 2026-12-22 |
 | audit-r8 | gemini | gemini-4-carbon-high | 6e5fd300-3e18-4fd2-ae5e-fbe272934452 | - | 2026-12-22 |
+| audit-r9 | gemini | gemini-4-carbon-high | 7baed9e5-b239-44c8-88cb-92ffa2e2cbfa | - | 2026-12-26 |
 
 ---
 
@@ -49,6 +50,7 @@
 | audit-r6 | reviewer/adversarial-diff-review@v5 | - | opus | - | PASS |
 | audit-r7 | reviewer/adversarial-diff-review@v5 | - | opus | - | PASS |
 | audit-r8 | reviewer/adversarial-diff-review@v5 | - | gemini-4-carbon-high | - | - |
+| audit-r9 | reviewer/adversarial-diff-review@v6 | - | gemini-4-carbon-high | - | PASS |
 
 ---
 
